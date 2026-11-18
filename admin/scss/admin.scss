@@ -1,0 +1,1007 @@
+/**
+ * Beplus AI Image Alt Text Generator — Admin SCSS Stylesheet.
+ *
+ * @package BeplusAiImageAltTextGenerator
+ */
+
+// Design tokens.
+$beplus-primary: #007cba; // WordPress admin blue
+$beplus-primary-dark: #135e96;
+$beplus-success: #10b981;
+$beplus-warning: #f59e0b;
+$beplus-danger: #ef4444;
+$beplus-dark: #1e293b;
+$beplus-muted: #64748b;
+$beplus-border: #e2e8f0;
+$beplus-bg-card: #fff;
+$beplus-radius: 10px;
+$beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
+
+.beplus-alt-text-wrap {
+	max-width: 1200px;
+	margin: 20px 20px 40px 2px;
+	color: $beplus-dark;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+
+	* {
+		box-sizing: border-box;
+	}
+
+	// Header Banner.
+	.beplus-alt-header {
+		position: relative;
+		padding: 32px 36px;
+		margin-bottom: 24px;
+		border-radius: $beplus-radius;
+		background: linear-gradient(135deg, #007cba 0%, #135e96 100%);
+		color: #fff;
+
+		&__title {
+			margin: 0;
+			padding: 0;
+			color: #fff;
+			font-size: 26px;
+			font-weight: 700;
+			line-height: 1.2;
+		}
+
+		&__subtitle {
+			margin: 8px 0 0;
+			color: rgb(255 255 255 / 90%);
+			font-size: 14px;
+		}
+
+		&__badge {
+			display: inline-block;
+			margin-top: 14px;
+			padding: 4px 12px;
+			border-radius: 999px;
+			background: rgb(255 255 255 / 20%);
+			color: #fff;
+			font-size: 12px;
+			font-weight: 600;
+			letter-spacing: 0.05em;
+		}
+	}
+
+	// Cards.
+	.beplus-alt-card {
+		padding: 24px 28px;
+		margin-bottom: 24px;
+		border: 1px solid $beplus-border;
+		border-radius: $beplus-radius;
+		background: $beplus-bg-card;
+		box-shadow: $beplus-shadow;
+
+		.beplus-card-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding-bottom: 16px;
+			margin-bottom: 20px;
+			border-bottom: 1px solid $beplus-border;
+
+			h2 {
+				margin: 0;
+				font-size: 18px;
+				font-weight: 600;
+				color: $beplus-dark;
+			}
+		}
+	}
+
+	// Provider status pill.
+	.beplus-provider-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 4px 12px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 600;
+
+		&.is-ready {
+			background: #d1fae5;
+			color: #065f46;
+		}
+
+		&.is-missing {
+			background: #fee2e2;
+			color: #991b1b;
+		}
+	}
+
+	// Filter & Action Bar.
+	.beplus-filter-bar {
+		display: grid;
+		grid-template-columns: minmax(280px, 2fr) minmax(200px, 1fr) auto;
+		align-items: end;
+		gap: 16px;
+		padding: 18px 20px;
+		border: 1px solid $beplus-border;
+		border-radius: 8px;
+		background: #f8fafc;
+
+		.beplus-filter-field {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+
+			label {
+				font-size: 12px;
+				font-weight: 600;
+				color: $beplus-muted;
+				text-transform: uppercase;
+				letter-spacing: 0.03em;
+			}
+
+			.beplus-select {
+				width: 100%;
+				min-height: 36px;
+				margin: 0;
+			}
+
+			&--checkbox {
+				justify-content: flex-end;
+			}
+
+			&--action {
+				justify-content: flex-end;
+			}
+		}
+
+		.beplus-checkbox-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-height: 36px;
+			font-size: 13px;
+			font-weight: 400;
+			text-transform: none;
+			letter-spacing: 0;
+			color: $beplus-dark;
+			cursor: pointer;
+		}
+
+		.beplus-btn-scan {
+			position: relative;
+			padding: 0 18px;
+			height: 36px;
+			font-weight: 600;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+
+			// Keep the label in place (it defines the width) and float a spinner
+			// on top, so the button never changes size while scanning.
+			&.is-loading {
+				color: transparent !important;
+				pointer-events: none;
+
+				.dashicons {
+					visibility: hidden;
+				}
+
+				&::after {
+					content: "";
+					position: absolute;
+					top: 50%;
+					left: 50%;
+					width: 16px;
+					height: 16px;
+					margin: -8px 0 0 -8px;
+					border: 2px solid rgb(255 255 255 / 45%);
+					border-top-color: #fff;
+					border-radius: 50%;
+					animation: beplus-spin 0.7s linear infinite;
+				}
+			}
+		}
+
+		@media (width <= 900px) {
+			grid-template-columns: 1fr;
+
+			.beplus-filter-field--checkbox,
+			.beplus-filter-field--action {
+				justify-content: flex-start;
+			}
+
+			.beplus-btn-scan {
+				width: 100%;
+				justify-content: center;
+			}
+		}
+	}
+
+	// Advanced scope panel.
+	.beplus-advanced-panel {
+		display: none;
+		grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+		gap: 20px;
+		padding: 18px 20px;
+		margin-top: 16px;
+		border: 1px solid $beplus-border;
+		border-left: 4px solid $beplus-primary;
+		border-radius: 8px;
+		background: #fff;
+
+		&.is-open {
+			display: grid;
+		}
+
+		.beplus-advanced-col {
+			min-width: 0;
+
+			h3 {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				margin: 0 0 4px;
+				font-size: 14px;
+				font-weight: 600;
+				color: $beplus-dark;
+			}
+
+			.button-link {
+				font-size: 12px;
+				font-weight: 400;
+				text-decoration: underline;
+				text-transform: none;
+				letter-spacing: 0;
+				cursor: pointer;
+			}
+
+			.description {
+				margin: 0 0 10px;
+				font-size: 12px;
+			}
+		}
+
+		.beplus-check-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+			gap: 4px 14px;
+			max-height: 240px;
+			padding: 10px 12px;
+			overflow-y: auto;
+			border: 1px solid $beplus-border;
+			border-radius: 6px;
+			background: #f8fafc;
+		}
+
+		.beplus-check-item {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			padding: 3px 0;
+			font-size: 13px;
+			color: $beplus-dark;
+			cursor: pointer;
+
+			span {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+		}
+	}
+
+	// Stats Cards.
+	.beplus-stats-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 16px;
+		margin-top: 16px;
+
+		.beplus-stat-card {
+			padding: 20px;
+			border: 1px solid $beplus-border;
+			border-radius: 8px;
+			background: #f8fafc;
+			text-align: center;
+
+			.beplus-stat-number {
+				display: block;
+				font-size: 32px;
+				font-weight: 700;
+				color: $beplus-primary;
+				line-height: 1;
+				margin-bottom: 8px;
+			}
+
+			.beplus-stat-label {
+				font-size: 13px;
+				color: $beplus-muted;
+				font-weight: 500;
+			}
+
+			&.is-missing .beplus-stat-number {
+				color: $beplus-danger;
+			}
+
+			&.is-completed .beplus-stat-number {
+				color: $beplus-success;
+			}
+		}
+	}
+
+	// Progress Card.
+	.beplus-progress-wrapper {
+		margin-top: 20px;
+
+		.beplus-progress-meta {
+			display: flex;
+			justify-content: space-between;
+			margin-bottom: 8px;
+			font-size: 13px;
+			font-weight: 600;
+
+			.beplus-progress-percent {
+				color: $beplus-primary;
+				font-size: 16px;
+			}
+		}
+
+		.beplus-progress-bar {
+			height: 14px;
+			border-radius: 999px;
+			background: #e2e8f0;
+			overflow: hidden;
+
+			.beplus-progress-fill {
+				height: 100%;
+				background: linear-gradient(90deg, $beplus-primary, #10b981);
+				border-radius: 999px;
+				transition: width 0.3s ease;
+			}
+		}
+
+		.beplus-progress-current {
+			margin-top: 10px;
+			font-size: 13px;
+			color: $beplus-muted;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+
+			img {
+				width: 36px;
+				height: 36px;
+				object-fit: cover;
+				border-radius: 4px;
+			}
+		}
+	}
+
+	// Review Table.
+	.beplus-table-responsive {
+		overflow-x: auto;
+		margin-top: 16px;
+
+		table {
+			width: 100%;
+			border-collapse: collapse;
+
+			th {
+				font-weight: 600;
+				padding: 12px 10px;
+			}
+
+			td {
+				padding: 12px 10px;
+				vertical-align: middle;
+			}
+
+			.check-column {
+				width: 32px;
+				padding: 12px 0 12px 10px;
+				text-align: center;
+			}
+
+			.beplus-row-check {
+				margin: 22px 0;
+			}
+
+			.beplus-col-no {
+				width: 48px;
+				color: $beplus-muted;
+				font-variant-numeric: tabular-nums;
+				text-align: center;
+			}
+
+			.beplus-col-thumb {
+				width: 74px;
+			}
+
+			.beplus-col-current {
+				width: 22%;
+			}
+
+			.beplus-col-gen {
+				position: relative;
+				width: 26%;
+
+				&.is-loading {
+					.beplus-gen-alt {
+						opacity: 0.35;
+					}
+
+					&::after {
+						content: "";
+						position: absolute;
+						top: 50%;
+						left: 50%;
+						width: 18px;
+						height: 18px;
+						margin: -9px 0 0 -9px;
+						border: 2px solid $beplus-border;
+						border-top-color: $beplus-primary;
+						border-radius: 50%;
+						animation: beplus-spin 0.7s linear infinite;
+					}
+				}
+			}
+
+			.beplus-gen-alt {
+				width: 100%;
+				min-height: 58px;
+				padding: 6px 8px;
+				border: 1px solid #cbd5e1;
+				border-radius: 4px;
+				font-size: 12px;
+				line-height: 1.45;
+				resize: vertical;
+				background: #fff;
+				color: $beplus-dark;
+
+				&:disabled {
+					background: #f8fafc;
+					color: $beplus-muted;
+					cursor: not-allowed;
+				}
+
+				&:focus {
+					border-color: $beplus-primary;
+					box-shadow: 0 0 0 2px rgb(0 124 186 / 20%);
+					outline: none;
+				}
+			}
+
+			.beplus-col-status {
+				width: 190px;
+			}
+
+			.beplus-col-action {
+				width: 110px;
+				text-align: right;
+
+				.button {
+					width: 100%;
+					justify-content: center;
+				}
+			}
+
+			.beplus-table-thumb {
+				width: 50px;
+				height: 50px;
+				object-fit: cover;
+				border-radius: 4px;
+				border: 1px solid $beplus-border;
+				background: #f1f5f9;
+
+				&--empty {
+					display: inline-block;
+				}
+			}
+
+			.beplus-row-title {
+				display: block;
+				font-size: 13px;
+				color: $beplus-dark;
+				word-break: break-word;
+			}
+
+			.beplus-row-meta {
+				font-size: 11px;
+				color: $beplus-muted;
+			}
+
+			.beplus-row-error {
+				display: block;
+				margin-top: 4px;
+				font-size: 11px;
+				line-height: 1.4;
+				color: $beplus-danger;
+				word-break: break-word;
+			}
+
+			.beplus-current-alt {
+				display: block;
+				font-size: 12px;
+				line-height: 1.45;
+				color: $beplus-muted;
+				word-break: break-word;
+			}
+
+			.beplus-empty-row {
+				padding: 28px 10px;
+				text-align: center;
+				color: $beplus-muted;
+			}
+
+			tbody tr.is-running {
+				background: #eff6ff;
+			}
+
+			tbody tr.is-generated {
+				background: #f0fdf4;
+			}
+		}
+	}
+
+	// Selection / action badges.
+	.beplus-table-actions {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+
+		.button {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.beplus-count-badge {
+			display: inline-block;
+			min-width: 20px;
+			padding: 0 6px;
+			border-radius: 999px;
+			background: rgb(0 0 0 / 8%);
+			font-size: 11px;
+			font-weight: 600;
+			line-height: 18px;
+			text-align: center;
+		}
+	}
+
+	// Button icons: keep the dashicon glyph and label on the same baseline.
+	.button {
+		.dashicons {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			margin: 0 4px 0 0;
+			font-size: 16px;
+			line-height: 1;
+			vertical-align: middle;
+		}
+
+		&.button-small .dashicons {
+			width: 14px;
+			height: 14px;
+			margin-right: 3px;
+			font-size: 14px;
+		}
+	}
+
+	.beplus-progress-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 10px;
+	}
+
+	.beplus-progress-done {
+		color: $beplus-success;
+	}
+
+	.beplus-success-text {
+		color: #059669;
+		font-weight: 600;
+	}
+
+	.beplus-error-text {
+		color: $beplus-danger;
+		font-weight: 600;
+	}
+
+	// Error log.
+	.beplus-log-actions {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 12px 0;
+	}
+
+	.beplus-log-output {
+		width: 100%;
+		min-height: 380px;
+		padding: 12px 14px;
+		border: 1px solid #cbd5e1;
+		border-radius: 6px;
+		background: #0f172a;
+		color: #e2e8f0;
+		font-family: Menlo, Consolas, monaco, monospace;
+		font-size: 12px;
+		line-height: 1.6;
+		white-space: pre;
+		overflow: auto;
+		resize: vertical;
+	}
+
+	// Badges.
+	.beplus-badge {
+		display: inline-block;
+		padding: 2px 8px;
+		border-radius: 4px;
+		font-size: 11px;
+		font-weight: 600;
+
+		&-success {
+			background: #d1fae5;
+			color: #065f46;
+		}
+
+		&-danger {
+			background: #fee2e2;
+			color: #991b1b;
+		}
+
+		&-warning {
+			background: #fef3c7;
+			color: #92400e;
+		}
+
+		&-idle {
+			background: #e2e8f0;
+			color: #475569;
+		}
+	}
+
+	.beplus-badge-group {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	// Model discovery & picker.
+	.beplus-model-picker-wrap {
+		max-width: 500px;
+
+		.beplus-model-field-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 6px;
+			gap: 8px;
+
+			.beplus-model-hint {
+				font-size: 13px;
+				color: $beplus-muted;
+				line-height: 1.3;
+
+				.is-success {
+					color: #059669;
+					font-weight: 600;
+				}
+
+				.is-loading {
+					color: $beplus-primary;
+					font-weight: 500;
+				}
+			}
+
+			.beplus-reload-models-btn {
+				flex-shrink: 0;
+				height: 26px;
+				line-height: 24px;
+				padding: 0 8px;
+				font-size: 12px;
+				cursor: pointer;
+				display: inline-flex;
+				align-items: center;
+				gap: 3px;
+
+				.dashicons {
+					font-size: 13px;
+					width: 13px;
+					height: 13px;
+					line-height: 13px;
+				}
+			}
+		}
+
+		select.beplus-model-select {
+			width: 100%;
+			font-size: 14px;
+			border-radius: 6px;
+		}
+
+		input.beplus-model-manual-input {
+			width: 100%;
+			font-size: 13px;
+			font-family: monospace;
+			border-radius: 6px;
+		}
+
+		.beplus-model-toggle-row {
+			margin-top: 4px;
+			font-size: 12px;
+
+			a {
+				text-decoration: underline;
+				color: $beplus-muted;
+
+				&:hover {
+					color: $beplus-primary;
+				}
+			}
+		}
+	}
+
+	// Documentation & Formula Cards.
+	.beplus-formula-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+		gap: 16px;
+		margin-top: 16px;
+
+		.beplus-formula-card {
+			padding: 16px;
+			border: 1px solid $beplus-border;
+			border-radius: 8px;
+			background: #f8fafc;
+
+			h4 {
+				margin: 0 0 8px;
+				font-size: 14px;
+				color: $beplus-dark;
+			}
+
+			code {
+				display: block;
+				padding: 8px 10px;
+				background: #fff;
+				border: 1px solid #e2e8f0;
+				border-radius: 4px;
+				font-size: 12px;
+				color: $beplus-primary-dark;
+				margin-bottom: 6px;
+			}
+		}
+	}
+
+	.beplus-divider {
+		margin: 24px 0;
+		border: 0;
+		border-top: 1px solid $beplus-border;
+	}
+}
+
+// Settings page. Same shell as Beplus Advanced Swatches (header, pill tabs,
+// cards, toggle, sticky save) with the WordPress blue accent. Tabs stay real
+// links — do not intercept clicks in JS.
+.beplus-alt-settings {
+	max-width: 1100px;
+
+	&__header {
+		min-height: 160px;
+		padding: 28px 32px;
+		margin-bottom: 18px;
+		border-radius: 8px;
+		background: linear-gradient(135deg, $beplus-primary 0%, $beplus-primary-dark 100%);
+		color: #fff;
+		box-shadow: 0 4px 12px rgb(0 124 186 / 25%);
+	}
+
+	h1#{&}__title {
+		margin: 0;
+		padding: 0;
+		color: #fff;
+		font-size: 24px;
+		font-weight: 500;
+		line-height: 1.2;
+	}
+
+	&__subtitle {
+		margin: 6px 0 0;
+		color: rgb(255 255 255 / 85%);
+		font-size: 13px;
+	}
+
+	&__badge {
+		display: inline-block;
+		margin-top: 20px;
+		padding: 4px 12px;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 18%);
+		color: #fff;
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+	}
+
+	&__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-bottom: 18px;
+		padding: 6px;
+		border: 1px solid #e2e4e7;
+		border-radius: 8px;
+		background: #fff;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+	}
+
+	&__tab {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 9px 16px;
+		border-radius: 6px;
+		color: #646970;
+		font-size: 13px;
+		font-weight: 600;
+		text-decoration: none;
+		transition: background 0.15s ease, color 0.15s ease;
+
+		.dashicons {
+			font-size: 17px;
+			width: 17px;
+			height: 17px;
+			line-height: 17px;
+		}
+
+		&:hover,
+		&:focus {
+			color: $beplus-primary;
+			background: rgb(0 124 186 / 8%);
+			box-shadow: none;
+		}
+
+		&.is-active {
+			color: #fff;
+			background: $beplus-primary;
+		}
+	}
+
+	&__card {
+		margin-bottom: 18px;
+		padding: 20px 24px;
+		border: 1px solid #e2e4e7;
+		border-radius: 8px;
+		background: #fff;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+	}
+
+	&__card-header {
+		margin-bottom: 12px;
+		padding-bottom: 12px;
+		border-bottom: 1px solid #e2e4e7;
+	}
+
+	&__card-title {
+		margin: 0;
+		font-size: 18px;
+		font-weight: 700;
+	}
+
+	&__card-desc {
+		margin: 8px 0 0;
+		color: #646970;
+		font-size: 12.5px;
+	}
+
+	&__actions {
+		position: sticky;
+		bottom: 0;
+		z-index: 5;
+		display: flex;
+		justify-content: flex-end;
+		padding: 14px 24px;
+		margin-top: 6px;
+		border: 1px solid #e2e4e7;
+		border-radius: 8px;
+		background: rgb(255 255 255 / 95%);
+		backdrop-filter: blur(4px);
+
+		.button {
+			margin: 0;
+		}
+	}
+
+	.form-table {
+		margin-top: 0;
+
+		th {
+			width: 220px;
+			padding: 16px 12px 16px 0;
+			font-weight: 600;
+		}
+
+		td {
+			padding: 16px 10px;
+		}
+	}
+}
+
+.beplus-alt-switch {
+	position: relative;
+	display: inline-block;
+	width: 42px;
+	height: 24px;
+	margin-right: 10px;
+	vertical-align: middle;
+
+	&__slider {
+		position: absolute;
+		inset: 0;
+		border-radius: 999px;
+		background-color: #c3c4c7;
+		cursor: pointer;
+		transition: background-color 0.2s ease;
+
+		&::before {
+			content: "";
+			position: absolute;
+			top: 2px;
+			left: 2px;
+			width: 20px;
+			height: 20px;
+			border-radius: 50%;
+			background: #fff;
+			box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+			transition: transform 0.2s ease;
+		}
+	}
+
+	&__label {
+		color: #646970;
+		font-size: 13px;
+		vertical-align: middle;
+	}
+
+	input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		opacity: 0;
+
+		&:checked + .beplus-alt-switch__slider {
+			background-color: $beplus-primary;
+
+			&::before {
+				transform: translateX(18px);
+			}
+		}
+
+		&:focus + .beplus-alt-switch__slider {
+			box-shadow: 0 0 0 2px rgb(0 124 186 / 35%);
+		}
+	}
+}
+
+// Media library quick buttons.
+.beplus-media-col {
+	.beplus-alt-preview {
+		display: inline-block;
+		max-width: 250px;
+		font-size: 12px;
+		line-height: 1.3;
+	}
+}
+
+// Shared spinner animation (scan button and row textarea overlays).
+@keyframes beplus-spin {
+	from {
+		transform: rotate(0deg);
+	}
+
+	to {
+		transform: rotate(360deg);
+	}
+}

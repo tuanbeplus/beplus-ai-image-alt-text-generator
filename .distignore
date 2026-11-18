@@ -1,0 +1,34 @@
+# Files and folders excluded from the distributed plugin zip.
+# Used by WP-CLI `wp dist-archive` and similar release tooling.
+
+.distignore
+.git
+.gitattributes
+.gitignore
+.github
+.DS_Store
+*.map
+node_modules
+vendor
+composer.json
+composer.lock
+package.json
+package-lock.json
+phpcs.xml
+.eslintrc.json
+.stylelintrc.json
+webpack.config.js
+.browserslistrc
+BUILD_PLAN.md
+AGENTS.md
+TASK-5-IMAGE-ALT-TEXT-SPEC.md
+Website Maintenance Plan - Phase 4 (SEO & AEO).md
+.opencode
+.agents
+
+# Agent-facing / developer documentation — not part of the distributed plugin.
+docs
+
+# Source-only assets (compiled counterparts ship instead).
+admin/scss
+admin/js/src

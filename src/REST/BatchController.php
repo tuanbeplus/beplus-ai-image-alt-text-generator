@@ -1,0 +1,208 @@
+<?php
+/**
+ * BatchController — REST endpoints to generate and persist alt text.
+ *
+ * @package BeplusAiImageAltTextGenerator
+ * @subpackage REST
+ */
+
+namespace BeplusAiImageAltTextGenerator\REST;
+
+use BeplusAiImageAltTextGenerator\Batch\BatchProcessor;
+use BeplusAiImageAltTextGenerator\Storage\BackupManager;
+use BeplusAiImageAltTextGenerator\Storage\MetaWriter;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class BatchController extends \WP_REST_Controller {
+
+	protected $namespace = 'beplus-ai-image-alt-text-generator/v1';
+	protected $rest_base = 'batch';
+
+	/**
+	 * Register routes.
+	 *
+	 * @return void
+	 */
+	public function register_routes(): void {
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/generate',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'generate_batch' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+
+		// Backwards-compatible alias for the previous endpoint name.
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/process',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'generate_batch' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/apply-single',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'apply_single' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/apply-bulk',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'apply_bulk' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Permissions check.
+	 *
+	 * @return bool
+	 */
+	public function permissions_check(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Generate alt text for a chunk of attachments and persist it.
+	 *
+	 * A snapshot of the existing alt text is created before the first write.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function generate_batch( \WP_REST_Request $request ): \WP_REST_Response {
+		$raw_ids   = $request->get_param( 'attachment_ids' );
+		$is_first  = (bool) $request->get_param( 'is_first_batch' );
+		$total_ids = (array) $request->get_param( 'all_target_ids' );
+
+		if ( ! is_array( $raw_ids ) || empty( $raw_ids ) ) {
+			return rest_ensure_response(
+				array(
+					'success' => false,
+					'error'   => __( 'No attachment IDs provided.', 'beplus-ai-image-alt-text-generator' ),
+				)
+			);
+		}
+
+		$attachment_ids = array_values( array_filter( array_map( 'absint', $raw_ids ) ) );
+
+		if ( empty( $attachment_ids ) ) {
+			return rest_ensure_response(
+				array(
+					'success' => false,
+					'error'   => __( 'No valid attachment IDs provided.', 'beplus-ai-image-alt-text-generator' ),
+				)
+			);
+		}
+
+		if ( $is_first ) {
+			$snapshot_ids = $total_ids ? array_values( array_filter( array_map( 'absint', $total_ids ) ) ) : $attachment_ids;
+			BackupManager::create_snapshot( $snapshot_ids, 'Alt text generation snapshot' );
+		}
+
+		$settings    = beplus_ai_image_alt_text_generator_get_settings();
+		$throttle_ms = (int) ( $settings['throttle_ms'] ?? 300 );
+
+		// Generation always persists; there is no dry-run mode.
+		$results = BatchProcessor::process_batch( $attachment_ids, $settings, true, $throttle_ms );
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'results' => $results,
+			)
+		);
+	}
+
+	/**
+	 * Persist an edited alt text for a single attachment.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function apply_single( \WP_REST_Request $request ): \WP_REST_Response {
+		$attachment_id = absint( $request->get_param( 'attachment_id' ) );
+		$alt_text      = sanitize_text_field( (string) ( $request->get_param( 'alt_text' ) ?: '' ) );
+
+		if ( ! $attachment_id ) {
+			return rest_ensure_response( array( 'success' => false, 'error' => 'Invalid attachment ID.' ) );
+		}
+
+		$updated = MetaWriter::update_alt_text( $attachment_id, $alt_text );
+
+		return rest_ensure_response(
+			array(
+				'success'       => $updated,
+				'attachment_id' => $attachment_id,
+				'alt_text'      => $alt_text,
+			)
+		);
+	}
+
+	/**
+	 * Persist a list of edited alt texts.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function apply_bulk( \WP_REST_Request $request ): \WP_REST_Response {
+		$items = (array) $request->get_param( 'items' );
+
+		if ( empty( $items ) ) {
+			return rest_ensure_response( array( 'success' => false, 'error' => 'No items provided.' ) );
+		}
+
+		$ids_to_backup = array();
+		foreach ( $items as $item ) {
+			if ( ! empty( $item['attachment_id'] ) ) {
+				$ids_to_backup[] = absint( $item['attachment_id'] );
+			}
+		}
+
+		if ( $ids_to_backup ) {
+			BackupManager::create_snapshot( $ids_to_backup, 'Manual alt text edit snapshot' );
+		}
+
+		$applied = 0;
+		foreach ( $items as $item ) {
+			$id   = absint( $item['attachment_id'] ?? 0 );
+			$text = sanitize_text_field( (string) ( $item['alt_text'] ?? '' ) );
+
+			if ( $id > 0 && '' !== $text ) {
+				MetaWriter::update_alt_text( $id, $text );
+				$applied++;
+			}
+		}
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'applied' => $applied,
+			)
+		);
+	}
+}

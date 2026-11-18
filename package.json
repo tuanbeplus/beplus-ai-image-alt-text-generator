@@ -1,0 +1,34 @@
+{
+	"name": "beplus-ai-image-alt-text-generator",
+	"version": "1.0.0",
+	"description": "AI-powered image alt text generator for WordPress and WooCommerce.",
+	"author": "Beplus",
+	"license": "GPL-2.0-or-later",
+	"homepage": "https://beplusthemes.com/",
+	"private": true,
+	"scripts": {
+		"dev": "webpack --mode development --watch",
+		"build": "webpack --mode production",
+		"lint:scss": "stylelint \"admin/scss/**/*.scss\"",
+		"lint:js": "eslint \"admin/js/src/**/*.js\"",
+		"lint:js:fix": "eslint --fix \"admin/js/src/**/*.js\""
+	},
+	"devDependencies": {
+		"@wordpress/dependency-extraction-webpack-plugin": "^6.9.0",
+		"autoprefixer": "^10.4.20",
+		"css-loader": "^7.1.2",
+		"css-minimizer-webpack-plugin": "^7.0.0",
+		"eslint": "^8.57.1",
+		"mini-css-extract-plugin": "^2.9.2",
+		"postcss": "^8.4.47",
+		"postcss-loader": "^8.1.1",
+		"sass": "^1.80.6",
+		"sass-loader": "^16.0.3",
+		"stylelint": "^16.10.0",
+		"stylelint-config-standard-scss": "^13.1.0",
+		"terser-webpack-plugin": "^5.3.10",
+		"webpack": "^5.96.1",
+		"webpack-cli": "^5.1.4",
+		"webpack-remove-empty-scripts": "^1.0.4"
+	}
+}

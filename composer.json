@@ -1,0 +1,36 @@
+{
+	"name": "beplus/beplus-ai-image-alt-text-generator",
+	"description": "AI-powered image alt text generator for WordPress and WooCommerce. Inspects product and media images using AI Vision (Gemini, OpenAI, Claude) to create accurate, SEO-optimized, accessibility-compliant alt texts.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"authors": [
+		{
+			"name": "Beplus",
+			"homepage": "https://beplusthemes.com/"
+		}
+	],
+	"require": {
+		"php": ">=7.4"
+	},
+	"require-dev": {
+		"wp-coding-standards/wpcs": "^3.0",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0"
+	},
+	"autoload": {
+		"psr-4": {
+			"BeplusAiImageAltTextGenerator\\": "src/"
+		}
+	},
+	"config": {
+		"optimize-autoloader": true,
+		"sort-packages": true,
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	},
+	"scripts": {
+		"lint": "phpcs",
+		"lint:fix": "phpcbf"
+	}
+}

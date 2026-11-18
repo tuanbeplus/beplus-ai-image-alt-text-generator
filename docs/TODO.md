@@ -1,0 +1,73 @@
+# TODO
+
+## Open correctness issues
+
+_None open as of 2026-11-17._ New findings are added here only after they are
+reproduced (bootstrap script / REST call / DB query), not from reading code alone.
+
+## Open quality work
+
+- [ ] Run PHPCS/WPCS in a reproducible environment (`vendor/` must be installed via
+      `composer install`; the plugin itself never requires it at runtime).
+- [ ] Add automated coverage: PHPUnit for `RuleValidator`, `PromptBuilder`,
+      `Scanner::scan`, `SettingsRegistry::sanitize_settings`; a REST smoke test for
+      `scan → generate (mocked provider)`.
+- [ ] Persist bulk-generation progress so a run survives a page reload (the queue is
+      in-memory; Stop only halts after the in-flight chunk).
+- [ ] CSV export of a completed run.
+- [ ] Per-image rollback from the Backups UI.
+- [ ] WordPress.org Plugin Check pass and screenshot set.
+
+## Known environment notes (NOT plugin bugs)
+
+- The Local site's MySQL socket path is machine-specific; see `AGENTS.md` §3.5.
+  A wrong socket looks like "Error establishing a database connection".
+- `npm run dev` (watcher) rewrites compiled assets as development builds. If the
+  committed `admin/*` bundles look unminified, run `npm run build` before release.
+- The WordPress AI Client provider class (`\WordPress\GoogleAiProvider\…`) is only
+  present when the site has Native Connectors configured; otherwise Gemini model
+  discovery uses the direct API or the static fallback.
+
+## Completed recently
+
+### 2026-11-18
+
+- [x] **Scan state survives reloads.** Scan config, stats, IDs and row statuses are saved
+      per user; the table is rebuilt on load through `/scan/rows`, so no re-scan.
+- [x] **Command Code + Custom providers.** Command Code (commandcode.ai, OpenAI-compatible,
+      `https://api.commandcode.ai/provider/v1`) and a user-defined OpenAI-compatible
+      provider (base URL + key + model) with model discovery and connection tests.
+- [x] **Generator simplified: scan → generate.** The dry-run/direct switch is gone. The
+      results table has a `#` column, per-row checkbox, row **Generate**, and
+      **Generate Selected** / **Generate All** in the card header. `POST /batch/generate`
+      always persists and snapshots on the first chunk.
+- [x] **“Advanced Settings” target scope.** Pick any public post types and taxonomies;
+      the scanner collects featured images, attached media and term thumbnails (plus
+      product galleries when `product` is ticked).
+- [x] **Filter bar layout.** Replaced the single cramped row with a labelled 3-column
+      grid that collapses to one column below 900px; added a bordered advanced panel.
+
+### 2026-11-17
+
+- [x] **Settings persistence fixed.** Merge-based `sanitize_settings()`; saving one tab
+      no longer wipes API keys/models defined on another tab. Tab navigation restored
+      to standard URLs (removed the `preventDefault()` hijack).
+- [x] **Duplicate settings nav removed.** The settings page rendered two tab bars after
+      the tab refactor.
+- [x] **Gemini system prompt.** Rules now travel in `systemInstruction`; previously the
+      whole brand-rule block was dropped for Gemini.
+- [x] **Scanner accuracy + performance.** Single-pass chunked scan; statistics are
+      correct above 10 000 images; non-image / deleted IDs are filtered out.
+- [x] **Rollback safety for quick generate.** Media Library and product metabox buttons
+      now send `is_first_batch` + `all_target_ids`, so a snapshot is created.
+- [x] **`MetaWriter` unchanged-value bug.** `update_post_meta()` returns `false` when the
+      value is identical; that is now treated as success.
+- [x] **API key leak removed.** Localized JS payload carries only non-sensitive values.
+- [x] **Per-page asset loading.** Settings vs generator scripts are no longer loaded
+      everywhere.
+- [x] **Review table escaping.** Row HTML is escaped before insertion.
+- [x] **Uninstall cleanup.** Backup files/directory are removed when the
+      "delete data on uninstall" option is enabled.
+- [x] **mbstring fallback** in `RuleValidator` for hosts without the extension.
+- [x] **Anthropic model picker** converted to the dropdown + reload + manual-entry UI.
+- [x] **Dynamic model discovery** shipped (`REST\ModelController`).
