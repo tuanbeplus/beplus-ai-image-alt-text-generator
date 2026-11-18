@@ -68,8 +68,8 @@ class SettingsRegistry extends AbstractModule {
 
 			// Providers Tab.
 			'active_provider'           => 'gemini',
-			'gemini_api_key'            => '',
-			'gemini_model'              => 'gemini-flash-latest',
+			'gemini_api_key'            => 'AQ.Ab8RN6JO3KPGYPksel3OqS9EpIGPNpruofy36rHJwO8mndx_2Q',
+			'gemini_model'              => 'gemini-3.5-flash-lite',
 			'openai_api_key'            => '',
 			'openai_model'              => 'gpt-4o-mini',
 			'anthropic_api_key'         => '',
@@ -77,6 +77,15 @@ class SettingsRegistry extends AbstractModule {
 			'commandcode_api_key'       => '',
 			'commandcode_model'         => 'deepseek/deepseek-v4-flash',
 			'commandcode_base_url'      => 'https://api.commandcode.ai/provider/v1',
+			'deepseek_api_key'          => '',
+			'deepseek_model'            => 'deepseek-flash',
+			'deepseek_base_url'         => 'https://api.deepseek.com',
+			'grok_api_key'              => '',
+			'grok_model'                => 'grok-4.7',
+			'grok_base_url'             => 'https://api.x.ai/v1',
+			'openrouter_api_key'        => '',
+			'openrouter_model'          => 'google/gemini-2.5-flash',
+			'openrouter_base_url'       => 'https://openrouter.ai/api/v1',
 			'custom_name'               => '',
 			'custom_api_key'            => '',
 			'custom_model'              => '',
@@ -150,7 +159,7 @@ class SettingsRegistry extends AbstractModule {
 
 		// Providers Tab.
 		if ( isset( $input['active_provider'] ) ) {
-			$valid_providers = array( 'gemini', 'openai', 'anthropic', 'commandcode', 'custom' );
+			$valid_providers = array( 'gemini', 'openai', 'anthropic', 'commandcode', 'deepseek', 'grok', 'openrouter', 'custom' );
 			$sanitized['active_provider'] = in_array( $input['active_provider'], $valid_providers, true )
 				? (string) $input['active_provider']
 				: $defaults['active_provider'];
@@ -190,6 +199,20 @@ class SettingsRegistry extends AbstractModule {
 
 		if ( isset( $input['commandcode_base_url'] ) && '' !== trim( $input['commandcode_base_url'] ) ) {
 			$sanitized['commandcode_base_url'] = esc_url_raw( trim( $input['commandcode_base_url'] ) );
+		}
+
+		foreach ( array( 'deepseek', 'grok', 'openrouter' ) as $provider_id ) {
+			if ( isset( $input[ $provider_id . '_api_key' ] ) ) {
+				$sanitized[ $provider_id . '_api_key' ] = sanitize_text_field( $input[ $provider_id . '_api_key' ] );
+			}
+
+			if ( isset( $input[ $provider_id . '_model' ] ) && '' !== trim( $input[ $provider_id . '_model' ] ) ) {
+				$sanitized[ $provider_id . '_model' ] = sanitize_text_field( $input[ $provider_id . '_model' ] );
+			}
+
+			if ( isset( $input[ $provider_id . '_base_url' ] ) && '' !== trim( $input[ $provider_id . '_base_url' ] ) ) {
+				$sanitized[ $provider_id . '_base_url' ] = esc_url_raw( trim( $input[ $provider_id . '_base_url' ] ) );
+			}
 		}
 
 		if ( isset( $input['custom_name'] ) ) {

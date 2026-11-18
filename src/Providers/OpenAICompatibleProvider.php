@@ -68,6 +68,22 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 	}
 
 	/**
+	 * Headers sent with every request. Subclasses may add attribution headers.
+	 *
+	 * @return array<string, string>
+	 */
+	protected function get_request_headers(): array {
+		$headers = array();
+		$key     = $this->get_api_key();
+
+		if ( '' !== $key ) {
+			$headers['Authorization'] = 'Bearer ' . $key;
+		}
+
+		return $headers;
+	}
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function is_configured(): bool {
@@ -120,7 +136,7 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 		// Some gateways do not expose /models; fall back to a tiny chat request.
 		$ping = $this->post_json(
 			$this->get_base_url() . '/chat/completions',
-			array( 'Authorization' => 'Bearer ' . $this->get_api_key() ),
+			$this->get_request_headers(),
 			array(
 				'model'      => $this->get_model(),
 				'messages'   => array(
@@ -167,10 +183,9 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 			);
 		}
 
-		$model   = $options['model'] ?? $this->get_model();
-		$prompt  = (string) ( $options['prompt'] ?? '' );
-		$system  = trim( (string) ( $options['system_prompt'] ?? '' ) );
-		$key     = $this->get_api_key();
+		$model  = $options['model'] ?? $this->get_model();
+		$prompt = (string) ( $options['prompt'] ?? '' );
+		$system = trim( (string) ( $options['system_prompt'] ?? '' ) );
 
 		// Resolve image payload (public URL or Base64 data URI).
 		$image_source = (string) ( $image_data['url'] ?? '' );
@@ -244,7 +259,7 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 
 			$response = $this->post_json(
 				$this->get_base_url() . '/chat/completions',
-				array( 'Authorization' => 'Bearer ' . $key ),
+				$this->get_request_headers(),
 				$body,
 				60
 			);

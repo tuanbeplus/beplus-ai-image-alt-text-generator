@@ -48,6 +48,9 @@ class ProviderRegistry extends AbstractModule {
 			OpenAIProvider::ID      => new OpenAIProvider( $settings ),
 			AnthropicProvider::ID   => new AnthropicProvider( $settings ),
 			CommandCodeProvider::ID => new CommandCodeProvider( $settings ),
+			DeepSeekProvider::ID    => new DeepSeekProvider( $settings ),
+			GrokProvider::ID        => new GrokProvider( $settings ),
+			OpenRouterProvider::ID  => new OpenRouterProvider( $settings ),
 			CustomProvider::ID      => new CustomProvider( $settings ),
 		);
 

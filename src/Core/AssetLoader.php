@@ -78,6 +78,7 @@ class AssetLoader extends AbstractModule {
 				'completed'     => __( 'All images generated.', 'beplus-ai-image-alt-text-generator' ),
 				'cancelled'     => __( 'Generation stopped.', 'beplus-ai-image-alt-text-generator' ),
 				'testing'       => __( 'Testing connection...', 'beplus-ai-image-alt-text-generator' ),
+				'connected'     => __( 'Connected', 'beplus-ai-image-alt-text-generator' ),
 				'confirmRollback' => __( 'Are you sure you want to rollback this snapshot? This will overwrite the current alt texts with snapshot values.', 'beplus-ai-image-alt-text-generator' ),
 				'confirmDelete' => __( 'Are you sure you want to delete this backup snapshot?', 'beplus-ai-image-alt-text-generator' ),
 				'applySuccess'  => __( 'Applied successfully!', 'beplus-ai-image-alt-text-generator' ),

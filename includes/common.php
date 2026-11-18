@@ -43,6 +43,15 @@ function beplus_ai_image_alt_text_generator_get_settings(): array {
 	}
 
 	$settings = array_merge( $defaults, $saved );
+
+	// Empty saved values must not hide the bundled free Gemini key or model.
+	if ( '' === trim( (string) ( $settings['gemini_api_key'] ?? '' ) ) ) {
+		$settings['gemini_api_key'] = $defaults['gemini_api_key'];
+	}
+	if ( '' === trim( (string) ( $settings['gemini_model'] ?? '' ) ) || 'gemini-flash-latest' === $settings['gemini_model'] ) {
+		$settings['gemini_model'] = $defaults['gemini_model'];
+	}
+
 	return $settings;
 }
 

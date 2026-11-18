@@ -104,7 +104,7 @@ class GeneralTab {
 				<td>
 					<input type="number" min="50" max="16384" step="50" name="<?php echo esc_attr( $opt_key ); ?>[max_output_tokens]" id="max_output_tokens" value="<?php echo esc_attr( $settings['max_output_tokens'] ); ?>" class="small-text">
 					<p class="description">
-						<?php esc_html_e( 'Output token budget per request (not the prompt size). Alt text only needs ~60 tokens, but reasoning models (DeepSeek-R1 style, “thinking” models) spend part of this budget on hidden reasoning before writing the answer — use 800–2000 for those. The plugin retries with a bigger budget when a response is truncated. Typical model ceilings: DeepSeek 8,192 · Gemini Flash ~8,192 · GPT-4o 16,384.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'Output budget per request, not the prompt size. Alt text needs about 60 tokens, so 512 is enough for a non-thinking vision model. Do not raise this to make a thinking model work — pick a Flash, mini, or Haiku model on the API Providers tab instead.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>

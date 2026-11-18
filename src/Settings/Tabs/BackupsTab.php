@@ -58,10 +58,10 @@ class BackupsTab {
 							<td><?php echo esc_html( $b['size'] ); ?></td>
 							<td><?php echo esc_html( $b['note'] ?: '—' ); ?></td>
 							<td>
-								<button type="button" class="button button-primary beplus-rollback-btn" data-backup-id="<?php echo esc_attr( $b['id'] ); ?>">
+								<button type="button" class="button button-small button-primary beplus-rollback-btn" data-backup-id="<?php echo esc_attr( $b['id'] ); ?>">
 									<?php esc_html_e( 'Rollback / Restore', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
-								<button type="button" class="button beplus-delete-backup-btn" data-backup-id="<?php echo esc_attr( $b['id'] ); ?>">
+								<button type="button" class="button button-small beplus-delete-backup-btn" data-backup-id="<?php echo esc_attr( $b['id'] ); ?>">
 									<?php esc_html_e( 'Delete', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
 							</td>

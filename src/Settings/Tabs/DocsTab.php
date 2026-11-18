@@ -24,6 +24,18 @@ class DocsTab {
 		?>
 		<div class="beplus-docs-content">
 			<div class="beplus-alt-settings__card">
+				<div class="beplus-alt-settings__card-header">
+					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Which models work', 'beplus-ai-image-alt-text-generator' ); ?></h2>
+					<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'The plugin reads one field: the model’s direct answer. It does not read hidden reasoning.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+				</div>
+				<ul class="beplus-checklist">
+					<li><strong><?php esc_html_e( 'Use:', 'beplus-ai-image-alt-text-generator' ); ?></strong> <?php esc_html_e( 'a vision model that answers immediately — gemini-3.5-flash-lite, gpt-4o-mini, claude-3-5-haiku.', 'beplus-ai-image-alt-text-generator' ); ?></li>
+					<li><strong><?php esc_html_e( 'Skip:', 'beplus-ai-image-alt-text-generator' ); ?></strong> <?php esc_html_e( 'names with thinking, reasoner, medium, pro, o1, or o3. They spend tokens thinking, then return an empty answer.', 'beplus-ai-image-alt-text-generator' ); ?></li>
+					<li><strong><?php esc_html_e( 'Thinking cannot be switched off here.', 'beplus-ai-image-alt-text-generator' ); ?></strong> <?php esc_html_e( 'Flash-Lite and Haiku do not think. Gemini “medium” and Grok reasoning cannot be fully disabled. DeepSeek only works if the gateway itself has thinking off.', 'beplus-ai-image-alt-text-generator' ); ?></li>
+				</ul>
+			</div>
+
+			<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Alt Text Formulas', 'beplus-ai-image-alt-text-generator' ); ?></h2>
 				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'The vintage preset inspects the image and applies one of these SEO formulas.', 'beplus-ai-image-alt-text-generator' ); ?></p>

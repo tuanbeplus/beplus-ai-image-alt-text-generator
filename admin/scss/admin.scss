@@ -478,6 +478,8 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 				.button {
 					width: 100%;
 					justify-content: center;
+					padding: 4px 8px;
+    				font-size: 12px;
 				}
 			}
 
@@ -634,10 +636,11 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
 	// Badges.
 	.beplus-badge {
+		margin-top: 8px;
 		display: inline-block;
 		padding: 2px 8px;
 		border-radius: 4px;
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 600;
 
 		&-success {
@@ -794,7 +797,6 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 		border-radius: 8px;
 		background: linear-gradient(135deg, $beplus-primary 0%, $beplus-primary-dark 100%);
 		color: #fff;
-		box-shadow: 0 4px 12px rgb(0 124 186 / 25%);
 	}
 
 	h1#{&}__title {
@@ -881,6 +883,31 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 		margin-bottom: 12px;
 		padding-bottom: 12px;
 		border-bottom: 1px solid #e2e4e7;
+	}
+
+	&__card-heading {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.beplus-model-note {
+		margin-top: 12px;
+		padding: 12px 14px;
+		border: 1px solid #e2e4e7;
+		border-left: 4px solid $beplus-primary;
+		border-radius: 6px;
+		background: #f6f7f7;
+		font-size: 13px;
+
+		p {
+			margin: 0;
+		}
+
+		ul {
+			margin: 8px 0 0 18px;
+		}
 	}
 
 	&__card-title {

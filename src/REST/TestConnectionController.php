@@ -81,6 +81,12 @@ class TestConnectionController extends \WP_REST_Controller {
 			$provider = new AnthropicProvider( $settings );
 		} elseif ( 'commandcode' === $provider_id ) {
 			$provider = new \BeplusAiImageAltTextGenerator\Providers\CommandCodeProvider( $settings );
+		} elseif ( 'deepseek' === $provider_id ) {
+			$provider = new \BeplusAiImageAltTextGenerator\Providers\DeepSeekProvider( $settings );
+		} elseif ( 'grok' === $provider_id ) {
+			$provider = new \BeplusAiImageAltTextGenerator\Providers\GrokProvider( $settings );
+		} elseif ( 'openrouter' === $provider_id ) {
+			$provider = new \BeplusAiImageAltTextGenerator\Providers\OpenRouterProvider( $settings );
 		} elseif ( 'custom' === $provider_id ) {
 			$provider = new \BeplusAiImageAltTextGenerator\Providers\CustomProvider( $settings );
 		}

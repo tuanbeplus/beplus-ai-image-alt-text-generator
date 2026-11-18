@@ -72,6 +72,11 @@
 		if ( $( '#commandcode_api_key' ).val() ) {
 			fetchModels( 'commandcode' );
 		}
+		[ 'deepseek', 'grok', 'openrouter' ].forEach( function ( provider ) {
+			if ( $( '#' + provider + '_api_key' ).val() || $( '#' + provider + '_base_url' ).val() ) {
+				fetchModels( provider );
+			}
+		} );
 		if ( $( '#custom_api_key' ).val() && $( '#custom_base_url' ).val() ) {
 			fetchModels( 'custom' );
 		}
@@ -84,7 +89,7 @@
 		} );
 
 		// Auto-fetch when API key is typed or pasted (debounced).
-		$( '#gemini_api_key, #openai_api_key, #anthropic_api_key, #commandcode_api_key, #custom_api_key, #custom_base_url' ).on( 'input change paste', function () {
+		$( '#gemini_api_key, #openai_api_key, #anthropic_api_key, #commandcode_api_key, #deepseek_api_key, #grok_api_key, #openrouter_api_key, #custom_api_key, #custom_base_url, #deepseek_base_url, #grok_base_url, #openrouter_base_url' ).on( 'input change paste', function () {
 			var $input = $( this );
 			var provider = $input.attr( 'id' ).replace( '_api_key', '' ).replace( '_base_url', '' );
 
@@ -342,8 +347,11 @@
 				dataType: 'json'
 			} )
 				.done( function ( response ) {
+					var $pill = $btn.closest( '.beplus-alt-settings__card' ).find( '.beplus-provider-pill' );
+
 					if ( response && response.success ) {
 						$status.html( '<span class="beplus-badge beplus-badge-success">' + response.message + '</span>' );
+						$pill.removeClass( 'is-missing' ).addClass( 'is-ready' ).text( beplusAltText.i18n.connected );
 					} else {
 						var msg = ( response && response.message ) ? response.message : 'Connection failed.';
 						$status.html( '<span class="beplus-badge beplus-badge-danger">' + msg + '</span>' );

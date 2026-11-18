@@ -83,6 +83,15 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 **Consequence:** Do not validate the stored model against `get_models()` before calling the API. `get_models()` is reference data only.
 
+## D-022 — A bundled Gemini key is the free default
+
+**Status:** Active
+**Decision:** `get_defaults()` ships a Gemini key and `gemini-3.5-flash-lite`. An empty saved key or the old `gemini-flash-latest` model falls back to that pair. A key the user saves replaces it.
+
+**Why:** The plugin should generate alt text without forcing every install to create a Gemini key.
+
+**Consequence:** The key is in the plugin source. Do not also put it in `wp_localize_script`. Replacing it is a settings change, not a code change, once a site has saved its own key.
+
 ## D-010 — API keys never reach the browser
 
 **Status:** Active

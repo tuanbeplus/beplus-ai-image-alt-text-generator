@@ -198,3 +198,29 @@
 - **Verification:** `php -l` and Stylelint clean. Attachment 1616 (2560²) encoded `…-768x768.jpg` and the returned URL matched that file; attachment 495 (750×1000, smaller than 768) correctly fell back to the original. Settings render: 6 pill links, no `nav-tab-wrapper`, one `is-active`, save button only on general/providers/rules.
 - **Notes / follow-ups:** Compiled assets are production output after `npm run build`.
 
+### 2026-11-18 — Connected badges, bundled Gemini key, three providers
+
+- **Agent:** grok-4.7
+- **Goal:** Show a Connected badge on provider cards, ship a free Gemini key and `gemini-3.5-flash-lite` as the default, and add DeepSeek, Grok and OpenRouter.
+- **Changed:**
+  - `src/Providers/DeepSeekProvider.php`, `GrokProvider.php`, `OpenRouterProvider.php` — OpenAI-compatible presets. OpenRouter adds `HTTP-Referer` and `X-Title`.
+  - `src/Providers/OpenAICompatibleProvider.php` — `get_request_headers()`.
+  - `src/Providers/ProviderRegistry.php`, `SettingsRegistry`, `REST/ModelController.php`, `REST/TestConnectionController.php` — register, sanitize, discover and test the new ids.
+  - `src/Settings/Tabs/ApiProvidersTab.php` — Connected / Not connected pill; three new cards.
+  - `includes/common.php` — empty Gemini key, or the old `gemini-flash-latest` model, falls back to the bundled default.
+  - `admin/js/src/admin-settings.js`, `admin/scss/admin.scss` — discovery for the new fields; a successful test flips the pill.
+- **Verification:** `php -l`, ESLint and Stylelint clean. Bootstrap: 8 providers registered; Gemini model `gemini-3.5-flash-lite`, key length 53; providers tab renders DeepSeek/Grok/OpenRouter and 3 Connected / 5 Not connected pills (local site already had two other keys).
+- **Notes / follow-ups:** The bundled key is in source. A saved user key overrides it. Assets follow the running `npm run dev` watcher.
+
+### 2026-11-18 — Model-choice guidance
+
+- **Agent:** grok-4.7
+- **Goal:** Tell users which models fit this plugin, next to the control where they pick one.
+- **Changed:**
+  - `src/Settings/Tabs/ApiProvidersTab.php` — note under Active Provider; Gemini/DeepSeek/Grok/OpenRouter descriptions no longer recommend thinking models.
+  - `src/Settings/Tabs/DocsTab.php` — “Which models work” card.
+  - `src/Settings/Tabs/GeneralTab.php` — Max Output Tokens no longer suggests raising the budget for thinking models.
+  - `readme.txt` — FAQ entry.
+  - `admin/scss/admin.scss` — `.beplus-model-note`.
+- **Verification:** `php -l` and Stylelint clean. Providers, Documentation, and General tabs render the thinking-model warning.
+

@@ -87,6 +87,33 @@ class ModelController extends \WP_REST_Controller {
 				$base_url = 'https://api.commandcode.ai/provider/v1';
 			}
 			$models = $this->fetch_openai_compatible_models( $base_url, $api_key, $provider_name );
+		} elseif ( in_array( $provider_id, array( 'deepseek', 'grok', 'openrouter' ), true ) ) {
+			$presets = array(
+				'deepseek'   => array(
+					'name'     => 'DeepSeek',
+					'base_url' => 'https://api.deepseek.com',
+					'fallback' => array( 'deepseek-flash', 'deepseek-v4-pro' ),
+				),
+				'grok'       => array(
+					'name'     => 'Grok',
+					'base_url' => 'https://api.x.ai/v1',
+					'fallback' => array( 'grok-4.7', 'grok-4.6' ),
+				),
+				'openrouter' => array(
+					'name'     => 'OpenRouter',
+					'base_url' => 'https://openrouter.ai/api/v1',
+					'fallback' => array( 'google/gemini-2.5-flash', 'openai/gpt-4o-mini' ),
+				),
+			);
+			$preset        = $presets[ $provider_id ];
+			$provider_name = $preset['name'];
+			if ( '' === $base_url ) {
+				$base_url = $preset['base_url'];
+			}
+			$models = $this->fetch_openai_compatible_models( $base_url, $api_key, $provider_name );
+			if ( empty( $models ) ) {
+				$models = $this->fallback_models( $preset['fallback'], $provider_name );
+			}
 		} elseif ( 'custom' === $provider_id ) {
 			$provider_name = (string) ( $settings['custom_name'] ?? '' ) ?: 'Custom Provider';
 			$models        = '' !== $base_url ? $this->fetch_openai_compatible_models( $base_url, $api_key, $provider_name ) : array();
@@ -175,6 +202,28 @@ class ModelController extends \WP_REST_Controller {
 				return strcmp( $a['id'], $b['id'] );
 			}
 		);
+
+		return $models;
+	}
+
+	/**
+	 * Static model list used when a gateway does not expose `/models`.
+	 *
+	 * @param array<int, string> $ids   Model ids.
+	 * @param string             $label Provider label.
+	 * @return array<int, array{id: string, name: string, provider: string, recommended: bool}>
+	 */
+	private function fallback_models( array $ids, string $label ): array {
+		$models = array();
+
+		foreach ( $ids as $index => $id ) {
+			$models[] = array(
+				'id'          => $id,
+				'name'        => $id,
+				'provider'    => $label,
+				'recommended' => 0 === $index,
+			);
+		}
 
 		return $models;
 	}

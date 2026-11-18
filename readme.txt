@@ -25,6 +25,7 @@ Missing alt text hurts both search engine visibility (Google Image Search, Answe
   * **OpenAI:** GPT-4o, GPT-4o-mini Vision.
   * **Anthropic:** Claude 3.5 Sonnet, Claude 3 Haiku.
   * **Command Code (commandcode.ai):** one key for Claude, GPT, Gemini and open models via the OpenAI-compatible Provider API.
+  * **DeepSeek, Grok (xAI) and OpenRouter:** OpenAI-compatible vision endpoints, with model discovery.
   * **Custom Provider:** point the plugin at any OpenAI-compatible endpoint (base URL + key + model) and discover its models.
 * **Context-Aware Enrichment:** Intelligently fetches product titles, category hierarchies, product attributes, page titles, and filenames before asking AI to describe the image.
 * **Smart Roles Discovery:** Distinguishes between WooCommerce Featured Images, Gallery Images, Category Thumbnails, and Page Hero banners.
@@ -60,6 +61,10 @@ Yes. While it features deep context-aware integration for WooCommerce products a
 
 = Does it overwrite existing alt text? =
 By default, the scanner only targets images missing alt text. You can choose to overwrite existing alt text if desired, and the plugin automatically creates a JSON backup beforehand so you can rollback anytime.
+
+= Which AI models should I use? =
+
+Use a vision model that writes the answer directly: `gemini-3.5-flash-lite`, `gpt-4o-mini`, or `claude-3-5-haiku`. Skip models whose name contains thinking, reasoner, medium, pro, o1, or o3. Those spend the token budget on hidden reasoning and return an empty alt text. Raising Max Output Tokens does not fix that.
 
 = Does it work on local development sites like Local by Flywheel? =
 Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Image Encoding** option in Settings. The image bytes are sent directly to the Vision API securely.
