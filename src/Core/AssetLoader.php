@@ -32,10 +32,19 @@ class AssetLoader extends AbstractModule {
 		$is_settings_page   = $is_plugin_page && ( false !== strpos( $hook_suffix, '-settings' ) );
 		$is_generator_page  = $is_plugin_page && ! $is_settings_page;
 		$is_media_page      = ( 'upload.php' === $hook_suffix );
-		$is_post_page       = in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true );
+
+		// Single attachment edit screen (post.php?post=X&action=edit), where the
+		// "Generate alt" button sits under the Alternative Text textarea.
+		$screen              = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$is_attachment_edit = $screen && 'post' === $screen->base && 'attachment' === $screen->post_type;
+
+		// The Media Library modal opens from the post/term/widget editors too, and
+		// the alt button is injected inside it, so the bundle must follow.
+		$media_modal_screens = array( 'post.php', 'post-new.php', 'edit.php', 'term.php', 'edit-tags.php', 'widgets.php', 'customize.php' );
+		$has_media_modal     = in_array( $hook_suffix, $media_modal_screens, true );
 
 		$load_settings  = $is_settings_page;
-		$load_generator = $is_generator_page || $is_media_page || $is_post_page;
+		$load_generator = $is_generator_page || $is_media_page || $is_attachment_edit || $has_media_modal;
 
 		if ( ! $load_settings && ! $load_generator ) {
 			return;
@@ -71,6 +80,9 @@ class AssetLoader extends AbstractModule {
 				'default_scope' => (string) ( $settings['default_scope'] ?? 'all_linked' ),
 				'missing_only'  => ! empty( $settings['missing_only'] ),
 			),
+			'icons'    => array(
+				'sparkles' => beplus_ai_image_alt_text_generator_icon( 'sparkles' ),
+			),
 			'i18n'     => array(
 				'scanning'      => __( 'Scanning images...', 'beplus-ai-image-alt-text-generator' ),
 				'scanImages'    => __( 'Scan Images', 'beplus-ai-image-alt-text-generator' ),
@@ -97,8 +109,6 @@ class AssetLoader extends AbstractModule {
 				'genPlaceholder' => __( 'Generated alt text will appear here.', 'beplus-ai-image-alt-text-generator' ),
 				'generateAiAlt' => __( 'Generate AI Alt', 'beplus-ai-image-alt-text-generator' ),
 				'updated'       => __( 'Updated!', 'beplus-ai-image-alt-text-generator' ),
-				/* translators: %d: number of images */
-				'doneCount'     => __( 'Done! Generated and saved %d image alt texts.', 'beplus-ai-image-alt-text-generator' ),
 				'logsRefreshed' => __( 'Log refreshed.', 'beplus-ai-image-alt-text-generator' ),
 				'logsCleared'   => __( 'Log cleared.', 'beplus-ai-image-alt-text-generator' ),
 				'confirmClearLogs' => __( 'Delete all log files? This cannot be undone.', 'beplus-ai-image-alt-text-generator' ),
@@ -109,6 +119,11 @@ class AssetLoader extends AbstractModule {
 				'discoveryDone' => __( 'Scan finished.', 'beplus-ai-image-alt-text-generator' ),
 				'stopScan' => __( 'Stop scan', 'beplus-ai-image-alt-text-generator' ),
 				'resumeGeneration' => __( 'Continue generation', 'beplus-ai-image-alt-text-generator' ),
+				'generateAlt' => __( 'Generate alt text', 'beplus-ai-image-alt-text-generator' ),
+				'generatingAlt' => __( 'Generating alt text…', 'beplus-ai-image-alt-text-generator' ),
+				'altGenerated' => __( 'Alt text generated.', 'beplus-ai-image-alt-text-generator' ),
+				'altFailed' => __( 'Alt text generation failed.', 'beplus-ai-image-alt-text-generator' ),
+				'scanCapped' => __( 'Showing the first %d images of this scope (Max Images per Scan).', 'beplus-ai-image-alt-text-generator' ),
 				'waitForScan' => __( 'Wait for the scan to finish first.', 'beplus-ai-image-alt-text-generator' ),
 				'unresolvedUrls' => __( 'image URLs were not in the media library (theme files, hotlinks, or renamed CDN paths).', 'beplus-ai-image-alt-text-generator' ),
 			),

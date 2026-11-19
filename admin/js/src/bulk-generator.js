@@ -30,10 +30,20 @@
 		restrictToRendered: false,
 		unresolved: 0,
 		discoveryStop: false,
+		capped: 0,
 		discovery: { active: false, phase: '', cursor: '', rendered: false, unresolved: 0, warning: '' }
 	};
 
 	var saveTimer = null;
+
+	/**
+	 * Sparkles markup shared by every generate button.
+	 *
+	 * @return {string} SVG markup, or an empty string.
+	 */
+	function rowIcon() {
+		return ( beplusAltText.icons && beplusAltText.icons.sparkles ) ? beplusAltText.icons.sparkles : '';
+	}
 
 	/**
 	 * Escape a value for safe HTML insertion.
@@ -71,6 +81,7 @@
 		initGeneration();
 		initQuickButtons();
 		initClearAlt();
+		initMediaAltButtons();
 		restoreScanState();
 	} );
 
@@ -186,6 +197,7 @@
 					state.unresolved = 0;
 					state.crawledIds = [];
 					state.discoveryStop = false;
+					state.capped = response.truncated ? ( parseInt( response.max_scan_images, 10 ) || 0 ) : 0;
 					state.restrictToRendered = 'all_media' === scope && $( '#scan_rendered' ).is( ':checked' );
 
 					renderStats( state.stats );
@@ -198,6 +210,9 @@
 						runDiscovery( phases, 0, '' );
 					} else {
 						state.discovery = { active: false, phase: '', cursor: '', rendered: false, unresolved: 0, warning: '' };
+						if ( state.capped ) {
+							showDiscovery( beplusAltText.i18n.scanCapped.replace( '%d', state.capped.toLocaleString() ) );
+						}
 						persistState( true );
 						$btn.prop( 'disabled', false ).removeClass( 'is-loading' );
 					}
@@ -442,7 +457,8 @@
 			'<td class="beplus-col-status"><span class="beplus-badge beplus-badge-idle">' + esc( beplusAltText.i18n.pending ) + '</span></td>' +
 			'<td class="beplus-col-action">' +
 				'<button type="button" class="button button-small beplus-row-gen-btn" data-attachment-id="' + id + '">' +
-					esc( beplusAltText.i18n.generate ) +
+					rowIcon() +
+					'<span class="beplus-btn-label">' + esc( beplusAltText.i18n.generate ) + '</span>' +
 				'</button>' +
 				'<button type="button" class="button button-small button-primary beplus-row-save-btn" data-attachment-id="' + id + '" style="display:none;margin-top:4px;">' +
 					esc( beplusAltText.i18n.save ) +
@@ -475,7 +491,7 @@
 				}
 
 				$row.find( '.beplus-col-status' ).html( '<span class="beplus-badge beplus-badge-success">' + esc( beplusAltText.i18n.saved ) + '</span>' );
-				$row.find( '.beplus-row-gen-btn' ).removeClass( 'button-primary' ).text( beplusAltText.i18n.regenerate );
+				$row.find( '.beplus-row-gen-btn' ).removeClass( 'button-primary' ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.regenerate );
 			} else if ( 'error' === status ) {
 				$row.find( '.beplus-col-status' ).html( '<span class="beplus-badge beplus-badge-danger">' + esc( beplusAltText.i18n.error ) + '</span>' );
 			}
@@ -797,6 +813,7 @@
 
 				$row.find( '.beplus-row-gen-btn' )
 					.removeClass( 'button-primary' )
+					.find( '.beplus-btn-label' )
 					.text( beplusAltText.i18n.regenerate );
 			} else {
 				var errText = item.error ? String( item.error ) : '';
@@ -873,7 +890,7 @@
 	}
 
 	/**
-	 * Quick generate buttons in the Media Library and product editor.
+	 * Quick generate button in the Media Library column.
 	 */
 	function initQuickButtons() {
 		$( document ).on( 'click', '.beplus-quick-gen-btn', function ( e ) {
@@ -883,7 +900,7 @@
 			var attachId = parseInt( $btn.data( 'attachment-id' ), 10 );
 			var $col = $( '#beplus-col-' + attachId );
 
-			$btn.prop( 'disabled', true ).text( beplusAltText.i18n.generating );
+			$btn.prop( 'disabled', true ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.generating );
 
 			$.ajax( {
 				url: beplusAltText.restUrl + 'batch/generate',
@@ -906,64 +923,13 @@
 							$col.html( '<span class="beplus-alt-preview">' + esc( res.new_alt ) + '</span><br><span class="beplus-badge beplus-badge-success">' + esc( beplusAltText.i18n.updated ) + '</span>' );
 						} else {
 							window.alert( ( res.error || beplusAltText.i18n.requestFailed ) );
-							$btn.prop( 'disabled', false ).text( beplusAltText.i18n.generateAiAlt );
+							$btn.prop( 'disabled', false ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.generateAiAlt );
 						}
 					}
 				} )
 				.fail( function () {
 					window.alert( beplusAltText.i18n.requestFailed );
-					$btn.prop( 'disabled', false ).text( beplusAltText.i18n.generateAiAlt );
-				} );
-		} );
-
-		$( document ).on( 'click', '.beplus-btn-generate-product-images', function ( e ) {
-			e.preventDefault();
-
-			var $btn = $( this );
-			var idsStr = $btn.data( 'attachment-ids' );
-			var $status = $( '.beplus-product-gen-status' );
-
-			if ( ! idsStr ) {
-				return;
-			}
-
-			var ids = idsStr.toString().split( ',' ).map( function ( id ) {
-				return parseInt( id.trim(), 10 );
-			} ).filter( function ( id ) { return id > 0; } );
-
-			if ( ids.length === 0 ) {
-				return;
-			}
-
-			$btn.prop( 'disabled', true );
-			$status.show().html( '<span class="spinner is-active" style="float:none;"></span> ' + esc( beplusAltText.i18n.generating ) );
-
-			$.ajax( {
-				url: beplusAltText.restUrl + 'batch/generate',
-				method: 'POST',
-				beforeSend: function ( xhr ) {
-					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
-				},
-				data: JSON.stringify( {
-					attachment_ids: ids,
-					is_first_batch: true,
-					all_target_ids: ids
-				} ),
-				contentType: 'application/json; charset=utf-8',
-				dataType: 'json'
-			} )
-				.done( function ( response ) {
-					if ( response && response.success ) {
-						$status.html( '<span class="beplus-success-text">' + esc( beplusAltText.i18n.doneCount.replace( '%d', ids.length ) ) + '</span>' );
-					} else {
-						$status.html( '<span class="beplus-error-text">' + esc( beplusAltText.i18n.requestFailed ) + '</span>' );
-					}
-				} )
-				.fail( function () {
-					$status.html( '<span class="beplus-error-text">' + esc( beplusAltText.i18n.requestFailed ) + '</span>' );
-				} )
-				.always( function () {
-					$btn.prop( 'disabled', false );
+					$btn.prop( 'disabled', false ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.generateAiAlt );
 				} );
 		} );
 	}
@@ -1194,6 +1160,9 @@
 		if ( state.unresolved ) {
 			message += ' ' + state.unresolved + ' ' + beplusAltText.i18n.unresolvedUrls;
 		}
+		if ( state.capped ) {
+			message += ' ' + beplusAltText.i18n.scanCapped.replace( '%d', state.capped.toLocaleString() );
+		}
 		showDiscovery( message );
 		persistState( true );
 		$( '#btn-scan-media' ).prop( 'disabled', false ).removeClass( 'is-loading' );
@@ -1298,6 +1267,240 @@
 					$btn.prop( 'disabled', false );
 				} );
 		} );
+	}
+
+	/**
+	 * Add a "Generate alt text" button under the Alternative Text field.
+	 *
+	 * Covers the Media Library grid modal (`.setting.alt-text` inside the
+	 * details sidebar) and the single attachment edit screen (`#attachment_alt`).
+	 */
+	function initMediaAltButtons() {
+		injectEditPageButton();
+		observeMediaModal();
+
+		$( document ).on( 'click', '.beplus-media-gen-btn', function ( e ) {
+			e.preventDefault();
+			generateForMediaField( $( this ) );
+		} );
+	}
+
+	/**
+	 * Markup for the injected button + status line.
+	 *
+	 * @return {string} HTML.
+	 */
+	function mediaGenButton() {
+		return '<div class="beplus-media-gen">' +
+			'<button type="button" class="button beplus-media-gen-btn">' +
+				rowIcon() +
+				'<span class="beplus-btn-label">' + esc( beplusAltText.i18n.generateAlt ) + '</span>' +
+			'</button>' +
+			'<span class="beplus-media-gen__status" aria-live="polite"></span>' +
+			'</div>';
+	}
+
+	/**
+	 * Attachment edit screen: append the button right under the alt textarea.
+	 */
+	function injectEditPageButton() {
+		var $alt = $( '#attachment_alt' );
+
+		if ( ! $alt.length ) {
+			return;
+		}
+
+		var $field = $alt.closest( '.attachment-alt-text' );
+		var $target = $field.length ? $field : $alt;
+
+		if ( $target.next( '.beplus-media-gen' ).length ) {
+			return;
+		}
+
+		$target.after( mediaGenButton() );
+	}
+
+	/**
+	 * Media modal: the details sidebar is re-rendered on every selection, so
+	 * watch the DOM and re-inject when needed. No-op when no modal is open.
+	 */
+	function observeMediaModal() {
+		if ( typeof window.MutationObserver !== 'function' ) {
+			return;
+		}
+
+		var scheduled = false;
+
+		function schedule() {
+			if ( scheduled ) {
+				return;
+			}
+
+			scheduled = true;
+			window.setTimeout( function () {
+				scheduled = false;
+				injectModalButton();
+			}, 30 );
+		}
+
+		var observer = new window.MutationObserver( schedule );
+		observer.observe( document.body, { childList: true, subtree: true } );
+
+		// Fallback for frames that render without a body mutation we can see.
+		$( document ).on( 'click', '.media-modal', schedule );
+
+		// Cover a modal that is already in the DOM when the page finishes loading.
+		injectModalButton();
+	}
+
+	/**
+	 * Insert the button under the modal's alt textarea, one per details view.
+	 */
+	function injectModalButton() {
+		if ( ! document.querySelector( '.media-modal' ) ) {
+			return;
+		}
+
+		// The two-column details view is rooted at `.attachment-media-view` and the
+		// older one at `.attachment-details`, so match the field itself instead of
+		// an ancestor.
+		$( '.media-modal .setting.alt-text' ).each( function () {
+			var $setting = $( this );
+
+			if ( $setting.next( '.beplus-media-gen' ).length ) {
+				return;
+			}
+
+			$setting.after( mediaGenButton() );
+		} );
+	}
+
+	/**
+	 * Resolve the attachment ID for an injected button.
+	 *
+	 * @param {jQuery} $wrap Button wrapper.
+	 * @return {number} Attachment ID, or 0.
+	 */
+	function mediaAttachmentId( $wrap ) {
+		var $holder = $wrap.closest( '[data-id]' );
+		var id = $holder.length ? parseInt( $holder.attr( 'data-id' ), 10 ) : 0;
+
+		if ( id > 0 ) {
+			return id;
+		}
+
+		if ( $wrap.closest( '.media-modal' ).length ) {
+			// The details sidebar has no data-id of its own: ask the media frame,
+			// then the selected grid item. Never fall back to #post_ID here — that
+			// is the post being edited, not the attachment in the modal.
+			if ( window.wp && wp.media && wp.media.frame ) {
+				var state = wp.media.frame.state && wp.media.frame.state();
+				var selection = state && state.get ? state.get( 'selection' ) : null;
+				var model = selection && selection.first ? selection.first() : null;
+
+				if ( model && model.id ) {
+					return parseInt( model.id, 10 );
+				}
+			}
+
+			var $selected = $( '.media-modal li.attachment.selected' ).first();
+			id = parseInt( $selected.attr( 'data-id' ), 10 );
+
+			return id > 0 ? id : 0;
+		}
+
+		var postId = parseInt( $( '#post_ID' ).val(), 10 );
+
+		if ( postId > 0 ) {
+			return postId;
+		}
+
+		var match = /postid-(\d+)/.exec( document.body.className );
+
+		return match ? parseInt( match[ 1 ], 10 ) : 0;
+	}
+
+	/**
+	 * Generate alt text for one attachment and write it into the field.
+	 *
+	 * @param {jQuery} $btn Clicked button.
+	 */
+	function generateForMediaField( $btn ) {
+		if ( $btn.prop( 'disabled' ) ) {
+			return;
+		}
+
+		var $wrap = $btn.closest( '.beplus-media-gen' );
+		var $status = $wrap.find( '.beplus-media-gen__status' );
+		var id = mediaAttachmentId( $wrap );
+
+		if ( ! id ) {
+			$status.addClass( 'is-error' ).text( beplusAltText.i18n.altFailed );
+			return;
+		}
+
+		$btn.prop( 'disabled', true );
+		$status.removeClass( 'is-error' ).text( beplusAltText.i18n.generatingAlt );
+
+		$.ajax( {
+			url: beplusAltText.restUrl + 'batch/generate',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( {
+				attachment_ids: [ id ],
+				is_first_batch: true,
+				all_target_ids: [ id ],
+				time_budget: 15
+			} ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				var item = response && response.results ? response.results[ 0 ] : null;
+
+				if ( item && 'success' === item.status && item.new_alt ) {
+					applyMediaAlt( $wrap, item.new_alt );
+					$status.removeClass( 'is-error' ).text( beplusAltText.i18n.altGenerated );
+				} else {
+					$status
+						.addClass( 'is-error' )
+						.text( ( item && item.error ) ? String( item.error ).slice( 0, 160 ) : beplusAltText.i18n.altFailed );
+				}
+			} )
+			.fail( function () {
+				$status.addClass( 'is-error' ).text( beplusAltText.i18n.altFailed );
+			} )
+			.always( function () {
+				$btn.prop( 'disabled', false );
+			} );
+	}
+
+	/**
+	 * Write the generated text into the alt field.
+	 *
+	 * The modal field is bound to the media model through `data-setting`, so
+	 * `change` keeps "Save" from writing the old value back.
+	 *
+	 * @param {jQuery} $wrap Button wrapper.
+	 * @param {string} alt   Generated alt text.
+	 */
+	function applyMediaAlt( $wrap, alt ) {
+		var inModal = $wrap.closest( '.media-modal' ).length > 0;
+		var $alt = inModal
+			? $( '.media-modal .setting.alt-text textarea' ).first()
+			: $( '#attachment_alt' );
+
+		if ( ! $alt.length ) {
+			return;
+		}
+
+		$alt.val( alt ).trigger( 'input' );
+
+		if ( inModal ) {
+			$alt.trigger( 'change' );
+		}
 	}
 
 } )( jQuery );

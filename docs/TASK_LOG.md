@@ -326,3 +326,56 @@
   - Compiled assets regenerated in **development** mode.
 - **Verification:** `php -l`, Stylelint (had to add the required blank line after `@include`), webpack build clean. Rendered the settings page through the container and screenshotted headlessly at 1280 and 760 px: full artwork with readable text at desktop, compact gradient fallback on narrow widths, badge renders as a small pill instead of a full-width bar (a zoomed crop confirmed the SEO/Accessibility/WooCommerce pills are not clipped).
 - **Notes / follow-ups:** The artwork is now referenced from two places (`BulkGeneratorPage`, `SettingsRegistry`); if it is ever replaced, both inline styles need updating. Generator header stays 200 px (1200 px wide) vs settings ~183 px (1100 px wide) — same 6:1 ratio, slightly different size.
+
+### 2026-11-19 — Product metabox hidden on production
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Remove the `beplus_product_alt_text_meta` meta box from production.
+- **Changed:**
+  - `src/Admin/ProductEditorMeta.php` — `add_product_metabox()` returns early when `wp_get_environment_type() === 'production'`.
+  - `src/Core/AssetLoader.php` — `post.php` / `post-new.php` no longer enqueue the plugin CSS/JS on production (the metabox was the only consumer there); `upload.php` and the plugin pages keep loading.
+  - `docs/DECISIONS.md` — D-029; zip rebuilt.
+- **Verification:** `php -l` clean on both files. Bootstrap on the Local DB: `do_action('add_meta_boxes','product')` with `set_current_screen('product')` registers `beplus_product_alt_text_meta` at `env=local` and registers nothing when `WP_ENVIRONMENT_TYPE=production` is pre-defined; `AssetLoader::enqueue_admin_assets('post.php')` queues nothing in production while `upload.php` still queues `beplus-alt-admin` + `beplus-alt-generator`.
+- **Notes / follow-ups:** No files/assets were deleted, so local and staging keep the button. If the box should disappear everywhere, delete the module registration in `Plugin::register_core_services()` instead.
+
+### 2026-11-19 — Product editor metabox removed (supersedes the production-only hide)
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Correction from the user: the meta box should be gone from the product edit screen everywhere, not only on production.
+- **Changed:**
+  - `src/Admin/ProductEditorMeta.php` — deleted (class, `add_product_metabox()`, `render_metabox()`).
+  - `src/Core/Plugin.php` — removed the import, the DI service closure and the module entry.
+  - `src/Core/AssetLoader.php` — dropped `$is_production` and `$is_post_page`; the bundle now loads only on the plugin pages and `upload.php`.
+  - `admin/js/src/bulk-generator.js` — removed the `.beplus-btn-generate-product-images` handler (and the "product editor" wording); the Media Library quick-generate handler stays.
+  - `admin/scss/admin.scss` — removed the now-unused `.beplus-success-text` / `.beplus-error-text` rules.
+  - `src/Core/AssetLoader.php` — removed the unused `doneCount` string.
+  - `docs/DECISIONS.md` — D-029 rewritten (was "local/staging only"); `docs/ARCHITECTURE.md`, `.agents/skills/baiaat-architecture`, `AGENTS.md` §4 updated.
+- **Verification:** `php -l` clean on the changed PHP; ESLint and Stylelint clean. Bootstrap on the Local DB: `do_action('add_meta_boxes','product')` with `set_current_screen('product')` registers no `beplus_product_alt_text_meta` box; `AssetLoader::enqueue_admin_assets('post.php')` queues nothing while `upload.php` still queues `beplus-alt-admin` + `beplus-alt-generator`; the container resolves `ProviderRegistry`, `BulkGeneratorPage` and `SettingsRegistry` after the module removal.
+- **Notes / follow-ups:** No zip was rebuilt (per the user's instruction). Compiled assets are the watcher's dev build; the JS/SCSS edits are picked up by `npm run dev`.
+
+### 2026-11-19 — SVG icon set, media alt buttons, scan cap, 5000-token default
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Replace dashicons with self-drawn SVGs (generate buttons use a magic-AI icon), add a “Generate alt text” button under the alt field in the media modal and attachment edit screen, add a max-images-per-scan setting (cap 500, default 500), and raise the Max Output Tokens default to 5000.
+- **Changed:**
+  - `includes/icons.php` — new icon registry + `beplus_ai_image_alt_text_generator_icon()` / `..._icon_data_uri()` (11 glyphs, 24 px grid, `currentColor`); required from the main plugin file.
+  - `src/Admin/AdminMenu.php` — menu icon is now the `image` glyph as a base64 data URI.
+  - `src/Admin/BulkGeneratorPage.php`, `src/Settings/Tabs/ApiProvidersTab.php`, `src/Settings/SettingsRegistry.php`, `src/Admin/MediaLibraryIntegration.php` — all dashicons swapped for the helper; settings tabs carry icon names (`settings`, `cloud`, `shield`, `archive`, `alert`, `book`); generate buttons use `sparkles`.
+  - `admin/scss/admin.scss` — `.beplus-icon` base rule, `.button` is `inline-flex` with a 16/14 px icon, dashicons sizing removed; new global `.beplus-media-gen` / `.beplus-media-gen__status` block for the injected button.
+  - `src/Core/AssetLoader.php` — loads on the attachment edit screen (`base=post`, `post_type=attachment`); localizes `icons.sparkles` plus `generateAlt`, `generatingAlt`, `altGenerated`, `altFailed`, `scanCapped`.
+  - `admin/js/src/bulk-generator.js` — `rowIcon()` + `.beplus-btn-label` wrappers (so status text never wipes an icon); `initMediaAltButtons()` injects the button under `#attachment_alt` and under `.setting.alt-text` in the media modal (rAF-throttled MutationObserver), generates through `/batch/generate`, writes the value back and fires `change` so the modal model saves it; scan cap notice wired into the discovery status line.
+  - `src/Settings/SettingsRegistry.php` — new `max_scan_images` default 500 (sanitized 1–500); `max_output_tokens` default 512 → 5000.
+  - `src/Settings/Tabs/GeneralTab.php` — new “Max Images per Scan” row; token hint updated.
+  - `src/REST/ScanController.php` — `scan_media()` slices IDs to `max_scan_images` and returns `found`, `truncated`, `max_scan_images`.
+  - `src/Providers/OpenAICompatibleProvider.php` — fallback budget 512 → 5000.
+- **Verification:** `php -l` clean on every changed PHP; ESLint and Stylelint clean; webpack dev build succeeds. Bootstrap: defaults report `max_output_tokens=5000`, `max_scan_images=500`; `/scan` with `max_scan_images=3` returned 3 IDs/rows with `found=128`, `truncated=true` (option restored afterwards); generator page renders 4 SVG icons and 0 `dashicons-`, settings tabs 6 SVG icons and 0 `dashicons-`; `enqueue_admin_assets('post.php')` queues the bundle on an `attachment` screen and nothing on a `post` screen; localized payload contains `icons.sparkles`, `generateAlt` and `scanCapped`. Headless screenshots of the generator and settings pages show the new glyphs aligned inside the buttons and tab pills.
+- **Notes / follow-ups:** The media-modal and attachment-edit button placement is verified against core markup and the localized payload only (no logged-in browser here); the modal re-save path relies on core binding `change [data-setting]` → `updateSetting`. No zip was built (per instruction); compiled assets are the dev build.
+
+### 2026-11-19 — Fix: media modal “Generate alt text” button not showing
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** The button was missing in the Media Library popup.
+- **Root cause:** Two issues. (1) The bundle only loaded on `upload.php` and the attachment edit screen, so opening the modal from a post/term/widget editor never loaded the JS. (2) `injectModalButton()` required an `.attachment-details` ancestor, but the current two-column details template is rooted at `.attachment-media-view`, so the selector matched nothing even when the JS was present. The attachment ID lookup also fell back to `#post_ID` inside the modal, which is the post being edited, not the attachment.
+- **Changed:**
+  - `src/Core/AssetLoader.php` — loads on `post.php`, `post-new.php`, `edit.php`, `term.php`, `edit-tags.php`, `widgets.php`, `customize.php` in addition to `upload.php`, the plugin pages and the attachment edit screen.
+  - `admin/js/src/bulk-generator.js` — modal injection now targets `.media-modal .setting.alt-text` (root-agnostic), runs once at setup in addition to the observer, is re-scheduled by a delegated click on the modal, and `mediaAttachmentId()` prefers the media frame selection → selected grid item, never `#post_ID` inside a modal.
+  - `admin/js/bulk-generator.js` — observer callback schedules with `setTimeout(30)` instead of `requestAnimationFrame` (fires reliably during modal rendering).
+  - `docs/DECISIONS.md` D-029 consequence, `AGENTS.md` §4 corrected.
+- **Verification:** Built a static page with the core modal markup (`.media-modal > .attachment-media-view > .settings > span.setting.alt-text`) and the compiled bundle in headless Chrome: the button is injected after the alt field when the modal exists at load and when it is inserted later (MutationObserver path); a click captures `{"attachment_ids":[1616],"is_first_batch":true,"all_target_ids":[1616],"time_budget":15}` while `#post_ID` is `999`, confirming the ID comes from the selected media item; the attachment edit page injects under `#attachment_alt`; an unknown ID shows “Failed” and sends no request. `php -l`, ESLint, Stylelint and the webpack dev build are clean.
+- **Notes / follow-ups:** Verified in a synthetic DOM, not in a logged-in browser. Upload/page flows that do not render `li.attachment.selected` or a media frame selection show “Failed” instead of guessing an ID.

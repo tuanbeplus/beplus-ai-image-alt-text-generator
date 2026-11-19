@@ -52,6 +52,7 @@ if ( file_exists( $beplus_alt_text_autoload ) ) {
 
 // Procedural helpers and hooks.
 require_once BEPLUS_AI_IMAGE_ALT_TEXT_GENERATOR_PLUGIN_DIR . 'includes/common.php';
+require_once BEPLUS_AI_IMAGE_ALT_TEXT_GENERATOR_PLUGIN_DIR . 'includes/icons.php';
 require_once BEPLUS_AI_IMAGE_ALT_TEXT_GENERATOR_PLUGIN_DIR . 'includes/hooks.php';
 
 /**

@@ -127,7 +127,7 @@ class BulkGeneratorPage extends AbstractModule {
 
 					<div class="beplus-filter-field beplus-filter-field--action">
 						<button type="button" class="button button-primary beplus-btn-scan" id="btn-scan-media">
-							<span class="dashicons dashicons-search"></span>
+							<?php echo beplus_ai_image_alt_text_generator_icon( 'search' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							<?php esc_html_e( 'Scan Images', 'beplus-ai-image-alt-text-generator' ); ?>
 						</button>
 					</div>
@@ -211,16 +211,16 @@ class BulkGeneratorPage extends AbstractModule {
 					<h2><?php esc_html_e( '2. Images & Generation', 'beplus-ai-image-alt-text-generator' ); ?></h2>
 					<div class="beplus-table-actions">
 						<button type="button" class="button" id="btn-generate-selected" disabled>
-							<span class="dashicons dashicons-controls-play"></span>
+							<?php echo beplus_ai_image_alt_text_generator_icon( 'sparkles' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							<?php esc_html_e( 'Generate Selected', 'beplus-ai-image-alt-text-generator' ); ?>
 							<span class="beplus-count-badge" id="selected-count">0</span>
 						</button>
 						<button type="button" class="button" id="btn-generate-resume" style="display:none;">
-							<span class="dashicons dashicons-update"></span>
+							<?php echo beplus_ai_image_alt_text_generator_icon( 'sparkles' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							<span id="resume-label"><?php esc_html_e( 'Continue generation', 'beplus-ai-image-alt-text-generator' ); ?></span>
 						</button>
 						<button type="button" class="button button-primary" id="btn-generate-all">
-							<span class="dashicons dashicons-database-add"></span>
+							<?php echo beplus_ai_image_alt_text_generator_icon( 'sparkles' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							<?php esc_html_e( 'Generate All', 'beplus-ai-image-alt-text-generator' ); ?>
 						</button>
 					</div>

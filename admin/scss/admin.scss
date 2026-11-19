@@ -49,6 +49,13 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 	}
 }
 
+// Inline SVG icons (includes/icons.php). One stroke family, currentColor.
+.beplus-icon {
+	display: inline-block;
+	flex: 0 0 auto;
+	vertical-align: middle;
+}
+
 .beplus-alt-text-wrap {
 	max-width: 1200px;
 	margin: 20px 20px 40px 2px;
@@ -214,7 +221,7 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 				color: transparent !important;
 				pointer-events: none;
 
-				.dashicons {
+				.beplus-icon {
 					visibility: hidden;
 				}
 
@@ -663,25 +670,25 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 		}
 	}
 
-	// Button icons: keep the dashicon glyph and label on the same baseline.
-	.button {
-		.dashicons {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
+	// Button icons: keep the glyph and label on the same baseline. `:not(input)`
+	// keeps `submit_button()` inputs (which cannot be flex containers) untouched.
+	.button:not(input) {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+
+		.beplus-icon {
 			width: 16px;
 			height: 16px;
-			margin: 0 4px 0 0;
-			font-size: 16px;
-			line-height: 1;
-			vertical-align: middle;
 		}
 
-		&.button-small .dashicons {
-			width: 14px;
-			height: 14px;
-			margin-right: 3px;
-			font-size: 14px;
+		&.button-small {
+			gap: 4px;
+
+			.beplus-icon {
+				width: 14px;
+				height: 14px;
+			}
 		}
 	}
 
@@ -695,16 +702,6 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
 	.beplus-progress-done {
 		color: $beplus-success;
-	}
-
-	.beplus-success-text {
-		color: #059669;
-		font-weight: 600;
-	}
-
-	.beplus-error-text {
-		color: $beplus-danger;
-		font-weight: 600;
 	}
 
 	// Error log.
@@ -805,11 +802,9 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 				align-items: center;
 				gap: 3px;
 
-				.dashicons {
-					font-size: 13px;
+				.beplus-icon {
 					width: 13px;
 					height: 13px;
-					line-height: 13px;
 				}
 			}
 		}
@@ -955,11 +950,9 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 		text-decoration: none;
 		transition: background 0.15s ease, color 0.15s ease;
 
-		.dashicons {
-			font-size: 17px;
+		.beplus-icon {
 			width: 17px;
 			height: 17px;
-			line-height: 17px;
 		}
 
 		&:hover,
@@ -1135,5 +1128,37 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
 	to {
 		transform: rotate(360deg);
+	}
+}
+
+// "Generate alt text" button injected under the Alternative Text field in the
+// Media Library modal and on the single attachment edit screen. It lives
+// outside `.beplus-alt-text-wrap`, so these rules stay unscoped.
+.beplus-media-gen {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 8px 0 6px;
+
+	.button {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.beplus-icon {
+		width: 16px;
+		height: 16px;
+	}
+}
+
+.beplus-media-gen__status {
+	font-size: 12px;
+	line-height: 1.4;
+	color: #646970;
+
+	&.is-error {
+		color: #b32d2e;
 	}
 }

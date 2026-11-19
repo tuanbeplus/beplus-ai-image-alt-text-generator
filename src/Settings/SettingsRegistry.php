@@ -60,8 +60,9 @@ class SettingsRegistry extends AbstractModule {
 			'default_scope'            => 'all_linked',
 			'missing_only'             => true,
 			'batch_size'               => 10,
+			'max_scan_images'          => 500,
 			'throttle_ms'              => 300,
-			'max_output_tokens'        => 512,
+			'max_output_tokens'        => 5000,
 			'send_as_base64'           => true,
 			'auto_generate_on_upload'  => false,
 			'delete_data_on_uninstall' => false,
@@ -145,6 +146,11 @@ class SettingsRegistry extends AbstractModule {
 		if ( isset( $input['batch_size'] ) ) {
 			$batch_size = absint( $input['batch_size'] );
 			$sanitized['batch_size'] = min( 50, max( 1, $batch_size ) );
+		}
+
+		if ( isset( $input['max_scan_images'] ) ) {
+			$max_scan = absint( $input['max_scan_images'] );
+			$sanitized['max_scan_images'] = min( 500, max( 1, $max_scan ) );
 		}
 
 		if ( isset( $input['throttle_ms'] ) ) {
@@ -302,27 +308,27 @@ class SettingsRegistry extends AbstractModule {
 		$tabs = array(
 			'general'   => array(
 				'label' => __( 'General', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'dashicons-admin-generic',
+				'icon'  => 'settings',
 			),
 			'providers' => array(
 				'label' => __( 'API Providers', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'dashicons-cloud',
+				'icon'  => 'cloud',
 			),
 			'rules'     => array(
 				'label' => __( 'Rules & Presets', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'dashicons-shield',
+				'icon'  => 'shield',
 			),
 			'backups'   => array(
 				'label' => __( 'Backups & Rollback', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'dashicons-backup',
+				'icon'  => 'archive',
 			),
 			'logs'      => array(
 				'label' => __( 'Error Log', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'dashicons-warning',
+				'icon'  => 'alert',
 			),
 			'docs'      => array(
 				'label' => __( 'Documentation & SEO', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'dashicons-book',
+				'icon'  => 'book',
 			),
 		);
 
@@ -347,7 +353,7 @@ class SettingsRegistry extends AbstractModule {
 				<?php foreach ( $tabs as $tab_key => $tab ) : ?>
 					<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'beplus-ai-image-alt-text-generator-settings', 'tab' => $tab_key ), admin_url( 'admin.php' ) ) ); ?>"
 						class="beplus-alt-settings__tab<?php echo $active_tab === $tab_key ? ' is-active' : ''; ?>">
-						<span class="dashicons <?php echo esc_attr( $tab['icon'] ); ?>"></span>
+						<?php echo beplus_ai_image_alt_text_generator_icon( $tab['icon'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						<?php echo esc_html( $tab['label'] ); ?>
 					</a>
 				<?php endforeach; ?>

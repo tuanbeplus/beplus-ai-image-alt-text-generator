@@ -37,7 +37,7 @@ class AdminMenu extends AbstractModule {
 			'manage_options',
 			'beplus-ai-image-alt-text-generator',
 			array( $this, 'render_bulk_generator' ),
-			'dashicons-format-image',
+			beplus_ai_image_alt_text_generator_icon_data_uri( 'image' ),
 			58
 		);
 

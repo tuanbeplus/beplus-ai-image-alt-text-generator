@@ -16,7 +16,7 @@ description: Where code lives in Beplus AI Image Alt Text Generator and how a re
 | Batch | `src/Batch/` | `BatchProcessor` (per image), `RateLimiter` (throttle/backoff) |
 | Storage | `src/Storage/` | `MetaWriter` (`_wp_attachment_image_alt`), `BackupManager` (JSON snapshots) |
 | Settings | `src/Settings/` | `SettingsRegistry` (option, sanitization, page shell) + `Tabs/` |
-| Admin | `src/Admin/` | `AdminMenu`, `BulkGeneratorPage`, `MediaLibraryIntegration`, `ProductEditorMeta` |
+| Admin | `src/Admin/` | `AdminMenu`, `BulkGeneratorPage`, `MediaLibraryIntegration` |
 | REST | `src/REST/` | `ScanController`, `BatchController`, `BackupController`, `TestConnectionController`, `ModelController`, `LogController` |
 | Assets | `admin/js/src/`, `admin/scss/` | admin behaviour and styling |
 
@@ -32,6 +32,7 @@ description: Where code lives in Beplus AI Image Alt Text Generator and how a re
 | Image payload size / format | `src/Engine/ImageEncoder.php` |
 | New scan scope | `src/Engine/Scanner.php` (`SCOPES` + builder method) + scope `<select>` in `src/Admin/BulkGeneratorPage.php` |
 | New REST endpoint | controller in `src/REST/`, register in `Plugin::init_rest_controllers()` |
+| New UI icon | path in `includes/icons.php`, then `beplus_ai_image_alt_text_generator_icon()` (never `dashicons-*`) |
 | Bulk behaviour | `src/Batch/BatchProcessor.php` + `admin/js/src/bulk-generator.js` |
 | Admin UI element | matching tab under `src/Settings/Tabs/` or page class in `src/Admin/` |
 

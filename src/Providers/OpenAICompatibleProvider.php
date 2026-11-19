@@ -249,7 +249,7 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 		// Reasoning models (DeepSeek-R1 style, many gateway models) spend part of
 		// the budget on `reasoning_content`. Start at the configured budget and
 		// retry with a larger one when the response was truncated before content.
-		$max_tokens = max( 100, (int) ( $this->settings['max_output_tokens'] ?? 512 ) );
+		$max_tokens = max( 100, (int) ( $this->settings['max_output_tokens'] ?? 5000 ) );
 		$ceiling    = max( $max_tokens, 16384 );
 		$response   = null;
 		$raw        = '';

@@ -237,3 +237,23 @@ Implementation decisions future maintainers should preserve or intentionally sup
 **Why:** The previous “fall back to the first configured provider” behaviour made a misconfigured selection invisible. On a default install Gemini always counts as configured (bundled free key), so selecting Command Code without a key still produced alt text — from Gemini — while the generator page reported Gemini, which looks like the setting was ignored.
 
 **Consequence:** A missing key is a hard error, not a quiet downgrade. The bundled Gemini key keeps a fresh install working because Gemini is the default `active_provider`. Do not reintroduce an automatic fallback; if a fallback is ever wanted it must be explicit in the UI and in the response.
+
+## D-029 — No product editor metabox
+
+**Status:** Active
+
+**Decision:** `Admin\ProductEditorMeta` was removed entirely (class, DI service, module registration and its `bulk-generator.js` handler), together with the `post.php` / `post-new.php` asset load it needed. Product images are handled from the Bulk Generator screen and the Media Library column, which both offer a review step and a snapshot.
+
+**Why:** The box wrote alt text for every image of a product in one click from a side panel, with no preview, while duplicating what the generator already does. An earlier attempt to hide it only on `production` (`wp_get_environment_type()`) was dropped: the box is unwanted on every environment, and environment-based hiding is invisible to whoever debugs a staging site.
+
+**Consequence:** Nothing registers in `add_meta_boxes`, so the product and post edit screens have no Beplus panel. The bundle still loads on those screens, but only to power the Media Library modal button below the alt field (see D-030). `wc_get_product()` gallery lookups tied to the box are gone. If per-product generation is wanted again, build it on `/batch/generate` with a review step instead of a one-click write.
+
+## D-030 — UI icons are inline SVG, not dashicons
+
+**Status:** Active
+
+**Decision:** `includes/icons.php` is the only icon source: `beplus_ai_image_alt_text_generator_icon()` returns a 24 px line glyph (1.8 stroke, round caps, `currentColor`) and `..._icon_data_uri()` feeds the admin menu. The set is `sparkles`, `search`, `refresh`, `play`, `settings`, `cloud`, `shield`, `archive`, `alert`, `book`, `image`. Every generate action uses `sparkles`. JS-rendered rows receive the markup through the localized `beplusAltText.icons.sparkles` payload.
+
+**Why:** Dashicons mixed with plugin styling looked inconsistent and carried a font request for a handful of glyphs. Inline SVG scales cleanly, inherits the button text color (including the blue hover state) and keeps the generated buttons visually identical to the server-rendered ones.
+
+**Consequence:** Do not add `dashicons-*` classes to plugin markup; add the path to `includes/icons.php` and call the helper instead. `AdminMenu` passes a base64 data URI because `menu_icon` accepts one. JS must keep labels in `.beplus-btn-label` so swapping text never removes an icon.

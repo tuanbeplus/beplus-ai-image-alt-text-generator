@@ -13,7 +13,6 @@ use BeplusAiImageAltTextGenerator\Providers\ProviderRegistry;
 use BeplusAiImageAltTextGenerator\Admin\AdminMenu;
 use BeplusAiImageAltTextGenerator\Admin\BulkGeneratorPage;
 use BeplusAiImageAltTextGenerator\Admin\MediaLibraryIntegration;
-use BeplusAiImageAltTextGenerator\Admin\ProductEditorMeta;
 use BeplusAiImageAltTextGenerator\REST\ScanController;
 use BeplusAiImageAltTextGenerator\REST\BatchController;
 use BeplusAiImageAltTextGenerator\REST\BackupController;
@@ -114,10 +113,6 @@ class Plugin {
 		$this->container->set( MediaLibraryIntegration::class, function ( Container $c ) {
 			return new MediaLibraryIntegration( $c );
 		} );
-
-		$this->container->set( ProductEditorMeta::class, function ( Container $c ) {
-			return new ProductEditorMeta( $c );
-		} );
 	}
 
 	/**
@@ -145,7 +140,6 @@ class Plugin {
 			AdminMenu::class,
 			BulkGeneratorPage::class,
 			MediaLibraryIntegration::class,
-			ProductEditorMeta::class,
 		);
 
 		foreach ( $modules as $module_class ) {

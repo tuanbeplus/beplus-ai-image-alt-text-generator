@@ -90,6 +90,18 @@ class GeneralTab {
 
 			<tr>
 				<th scope="row">
+					<label for="max_scan_images"><?php esc_html_e( 'Max Images per Scan', 'beplus-ai-image-alt-text-generator' ); ?></label>
+				</th>
+				<td>
+					<input type="number" min="1" max="500" step="1" name="<?php echo esc_attr( $opt_key ); ?>[max_scan_images]" id="max_scan_images" value="<?php echo esc_attr( $settings['max_scan_images'] ); ?>" class="small-text">
+					<p class="description">
+						<?php esc_html_e( 'How many images one scan loads into the results table. The hard limit is 500. Statistics still count the whole scope, so you can raise the scope narrower and scan again to reach the rest.', 'beplus-ai-image-alt-text-generator' ); ?>
+					</p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row">
 					<label for="throttle_ms"><?php esc_html_e( 'Request Throttle Delay (ms)', 'beplus-ai-image-alt-text-generator' ); ?></label>
 				</th>
 				<td>
@@ -107,7 +119,7 @@ class GeneralTab {
 				<td>
 					<input type="number" min="50" max="16384" step="50" name="<?php echo esc_attr( $opt_key ); ?>[max_output_tokens]" id="max_output_tokens" value="<?php echo esc_attr( $settings['max_output_tokens'] ); ?>" class="small-text">
 					<p class="description">
-						<?php esc_html_e( 'Output budget per request, not the prompt size. Alt text needs about 60 tokens, so 512 is enough for a non-thinking vision model. Do not raise this to make a thinking model work — pick a Flash, mini, or Haiku model on the API Providers tab instead.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'Output budget per request, not the prompt size. Alt text needs about 60 tokens; 5000 leaves room for gateways that prepend reasoning or echo the image description. Do not raise this to make a thinking model work — pick a Flash, mini, or Haiku model on the API Providers tab instead.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>

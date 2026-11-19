@@ -126,7 +126,7 @@ class ApiProvidersTab {
 									<?php esc_html_e( 'Select an AI model discovered from Google Gemini.', 'beplus-ai-image-alt-text-generator' ); ?>
 								</span>
 								<button type="button" class="button button-small beplus-reload-models-btn" data-provider="gemini">
-									<span class="dashicons dashicons-update"></span> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
+									<?php echo beplus_ai_image_alt_text_generator_icon( 'refresh' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
 							</div>
 
@@ -187,7 +187,7 @@ class ApiProvidersTab {
 									<?php esc_html_e( 'Select an AI model discovered from OpenAI.', 'beplus-ai-image-alt-text-generator' ); ?>
 								</span>
 								<button type="button" class="button button-small beplus-reload-models-btn" data-provider="openai">
-									<span class="dashicons dashicons-update"></span> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
+									<?php echo beplus_ai_image_alt_text_generator_icon( 'refresh' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
 							</div>
 
@@ -245,7 +245,7 @@ class ApiProvidersTab {
 									<?php esc_html_e( 'Select a Claude model or enter one manually.', 'beplus-ai-image-alt-text-generator' ); ?>
 								</span>
 								<button type="button" class="button button-small beplus-reload-models-btn" data-provider="anthropic">
-									<span class="dashicons dashicons-update"></span> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
+									<?php echo beplus_ai_image_alt_text_generator_icon( 'refresh' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
 							</div>
 
@@ -315,7 +315,7 @@ class ApiProvidersTab {
 									<?php esc_html_e( 'Reload to fetch the model catalogue from Command Code.', 'beplus-ai-image-alt-text-generator' ); ?>
 								</span>
 								<button type="button" class="button button-small beplus-reload-models-btn" data-provider="commandcode">
-									<span class="dashicons dashicons-update"></span> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
+									<?php echo beplus_ai_image_alt_text_generator_icon( 'refresh' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
 							</div>
 
@@ -409,7 +409,7 @@ class ApiProvidersTab {
 									<?php esc_html_e( 'Reload to fetch models from your endpoint.', 'beplus-ai-image-alt-text-generator' ); ?>
 								</span>
 								<button type="button" class="button button-small beplus-reload-models-btn" data-provider="custom">
-									<span class="dashicons dashicons-update"></span> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
+									<?php echo beplus_ai_image_alt_text_generator_icon( 'refresh' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
 							</div>
 
@@ -518,7 +518,7 @@ class ApiProvidersTab {
 									<?php esc_html_e( 'Reload to fetch models, or type an id manually.', 'beplus-ai-image-alt-text-generator' ); ?>
 								</span>
 								<button type="button" class="button button-small beplus-reload-models-btn" data-provider="<?php echo esc_attr( $id ); ?>">
-									<span class="dashicons dashicons-update"></span> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
+									<?php echo beplus_ai_image_alt_text_generator_icon( 'refresh' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php esc_html_e( 'Reload Models', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
 							</div>
 							<select id="<?php echo esc_attr( $id ); ?>_model_select" class="regular-text beplus-model-select" data-provider="<?php echo esc_attr( $id ); ?>" data-target="<?php echo esc_attr( $id ); ?>_model">

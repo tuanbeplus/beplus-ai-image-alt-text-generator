@@ -13,7 +13,6 @@ beplus-ai-image-alt-text-generator.php
       -> Admin\AdminMenu         (top-level menu: Bulk Generator, Settings)
       -> Admin\BulkGeneratorPage (wizard UI, review table)
       -> Admin\MediaLibraryIntegration (media column, quick generate, auto-generate)
-      -> Admin\ProductEditorMeta (product metabox)
       -> REST controllers on rest_api_init
 ```
 
@@ -128,7 +127,7 @@ The settings page renders **one tab panel per request** (server-side), with stan
 | `src/REST/` | scan + discovery, batch, backups, test-connection, models, logs |
 | `admin/js/src/` | `admin-settings.js`, `bulk-generator.js` |
 | `admin/scss/` | `admin.scss` |
-| `includes/` | helper functions (`common.php`) and plugin action links (`hooks.php`) |
+| `includes/` | helper functions (`common.php`), inline SVG icon set (`icons.php`), plugin action links (`hooks.php`) |
 
 ## JavaScript responsibilities
 

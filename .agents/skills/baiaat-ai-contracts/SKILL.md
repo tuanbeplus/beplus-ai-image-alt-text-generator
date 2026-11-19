@@ -104,6 +104,11 @@ clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`
   generate) must update `state.statuses` so a resume never regenerates saved images.
 - There is no run lock and no CLI command; do not reintroduce `RunLock`, `src/CLI/`,
   `/cli/*` routes or a `cli_binary` setting (see D-027).
+- Icons come from `includes/icons.php`; generate actions always use `sparkles`. If a
+  status update rewrites a button, target `.beplus-btn-label` so the SVG survives (D-030).
+- `/scan` returns at most `max_scan_images` IDs (default and cap 500) but statistics still
+  cover the whole scope; `truncated`/`found` tell the UI. Do not build a scan path that
+  returns every ID.
 - Clearing alt (`POST /scan/clear-alt`) snapshots first and deletes only
   `_wp_attachment_image_alt`; it never edits post content. The button exists only when
   `wp_get_environment_type() !== 'production'` and the route returns 403 there.

@@ -129,9 +129,16 @@ class ScanController extends \WP_REST_Controller {
 
 		$scan  = Scanner::scan( $scope, $missing_only, $args );
 		$stats = $scan['stats'];
+		$found = count( $scan['ids'] );
+
+		$settings = beplus_ai_image_alt_text_generator_get_settings();
+		$max_ids  = (int) ( $settings['max_scan_images'] ?? 500 );
+		$max_ids  = $max_ids > 0 ? min( 500, $max_ids ) : 500;
+
+		$ids = array_slice( $scan['ids'], 0, $max_ids );
 
 		$items = array();
-		foreach ( $scan['ids'] as $attachment_id ) {
+		foreach ( $ids as $attachment_id ) {
 			$items[] = $this->build_row( $attachment_id );
 		}
 
@@ -143,8 +150,11 @@ class ScanController extends \WP_REST_Controller {
 				'total_targeted' => $stats['total_targeted'],
 				'missing_alt'    => $stats['missing_alt'],
 				'has_alt'        => $stats['has_alt'],
-				'attachment_ids' => $scan['ids'],
+				'attachment_ids' => $ids,
 				'items'          => $items,
+				'found'          => $found,
+				'truncated'      => $found > count( $ids ),
+				'max_scan_images' => $max_ids,
 				'discover'       => ContentDiscovery::should_discover( $scope ),
 			)
 		);

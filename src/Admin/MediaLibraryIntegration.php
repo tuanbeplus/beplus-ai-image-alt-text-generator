@@ -59,7 +59,7 @@ class MediaLibraryIntegration extends AbstractModule {
 		}
 
 		echo '<br><button type="button" class="button button-medium beplus-quick-gen-btn" data-attachment-id="' . esc_attr( $post_id ) . '" style="margin-top:4px;">';
-		echo '<span class="dashicons dashicons-superhero-alt" style="font-size:18px;line-height:1;vertical-align:middle;"></span> ' . esc_html__( 'Generate AI Alt', 'beplus-ai-image-alt-text-generator' );
+		echo beplus_ai_image_alt_text_generator_icon( 'sparkles' ) . '<span class="beplus-btn-label">' . esc_html__( 'Generate AI Alt', 'beplus-ai-image-alt-text-generator' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</button>';
 		echo '</div>';
 	}
