@@ -27,7 +27,23 @@ class ApiProvidersTab {
 	 */
 	public static function render( array $settings ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
+
+		$registry = beplus_ai_image_alt_text_generator_container()->get( \BeplusAiImageAltTextGenerator\Providers\ProviderRegistry::class );
+		$active   = $registry->get_active_provider();
 		?>
+		<?php if ( ! $active || ! $active->is_configured() ) : ?>
+			<div class="notice notice-warning inline">
+				<p>
+					<?php
+					printf(
+						/* translators: %s: provider name */
+						esc_html__( 'The active provider (%s) has no API key yet. Alt text generation will fail until you add one below and save.', 'beplus-ai-image-alt-text-generator' ),
+						esc_html( $active ? $active->get_name() : (string) $settings['active_provider'] )
+					);
+					?>
+				</p>
+			</div>
+		<?php endif; ?>
 		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Active Provider', 'beplus-ai-image-alt-text-generator' ); ?></h2>

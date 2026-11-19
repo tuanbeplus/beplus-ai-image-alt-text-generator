@@ -12,12 +12,12 @@ description: Where code lives in Beplus AI Image Alt Text Generator and how a re
 | Bootstrap | `beplus-ai-image-alt-text-generator.php` | constants, autoloader, activation, hooks |
 | Core | `src/Core/` | `Plugin`, `Container`, `AbstractModule`, `HookManager`, `AssetLoader` |
 | Providers | `src/Providers/` | `ProviderInterface`, `AbstractProvider`, `ProviderRegistry`, Gemini/OpenAI/Anthropic |
-| Engine | `src/Engine/` | `ImageEncoder`, `ContextEnricher`, `PromptBuilder`, `RuleValidator`, `Scanner` |
+| Engine | `src/Engine/` | `ImageEncoder`, `ContextEnricher`, `PromptBuilder`, `RuleValidator`, `Scanner`, `AttachmentResolver`, `ContentDiscovery` |
 | Batch | `src/Batch/` | `BatchProcessor` (per image), `RateLimiter` (throttle/backoff) |
 | Storage | `src/Storage/` | `MetaWriter` (`_wp_attachment_image_alt`), `BackupManager` (JSON snapshots) |
 | Settings | `src/Settings/` | `SettingsRegistry` (option, sanitization, page shell) + `Tabs/` |
 | Admin | `src/Admin/` | `AdminMenu`, `BulkGeneratorPage`, `MediaLibraryIntegration`, `ProductEditorMeta` |
-| REST | `src/REST/` | `ScanController`, `BatchController`, `BackupController`, `TestConnectionController`, `ModelController` |
+| REST | `src/REST/` | `ScanController`, `BatchController`, `BackupController`, `TestConnectionController`, `ModelController`, `LogController` |
 | Assets | `admin/js/src/`, `admin/scss/` | admin behaviour and styling |
 
 ## “Where do I add X?”

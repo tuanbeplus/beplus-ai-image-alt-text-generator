@@ -22,6 +22,7 @@ Full append-only history lives in [`TASK_LOG.md`](TASK_LOG.md) — read it only 
 - Alt text is stored **only** in `_wp_attachment_image_alt`. Never introduce a parallel meta key.
 - Settings are one option array (`beplus_ai_image_alt_text_generator_settings`). Saving one tab must never erase another tab.
 - The flow is **scan → generate** (row / selected / all); there is no dry-run mode. Every run snapshots before its first write.
+- Scanning may read rendered HTML and builder data, but it only ever writes `_wp_attachment_image_alt`. Page content and saved markup are never edited.
 - API keys are server-side only. They must never reach localized JS.
 
 ## Primary entry points
@@ -36,7 +37,8 @@ Full append-only history lives in [`TASK_LOG.md`](TASK_LOG.md) — read it only 
 | Settings tab markup | `src/Settings/Tabs/` |
 | AI providers | `src/Providers/` |
 | Context + prompt + validation + scan | `src/Engine/` |
-| Batch orchestration | `src/Batch/` |
+| URL→attachment mapping + layered discovery | `src/Engine/AttachmentResolver.php`, `src/Engine/ContentDiscovery.php` |
+| Per-image batch processing + throttle | `src/Batch/` |
 | Alt text writes + backups | `src/Storage/` |
 | Admin screens | `src/Admin/` |
 | REST endpoints | `src/REST/` |
@@ -45,7 +47,7 @@ Full append-only history lives in [`TASK_LOG.md`](TASK_LOG.md) — read it only 
 
 ## Important current state
 
-_Updated 2026-11-17._
+_Updated 2026-11-19._
 
 - Version 1.0.0, feature-complete for the Vintage Football Shop task.
 - Settings are **URL-tabbed server-side rendering**: one form per settings tab, one panel at a time. Do not reintroduce client-side tab hijacking (an earlier `preventDefault()` version broke tab switching).
@@ -53,6 +55,7 @@ _Updated 2026-11-17._
 - Model discovery prefers the API key entered in the form (direct provider API) and only falls back to WordPress Native Connectors, then to a static model list.
 - Gemini receives its rules through `systemInstruction` (not as part of `contents`).
 - Generation always writes; `Storage\BackupManager::create_snapshot()` runs on the first chunk of every run (row / selected / all).
+- Generation runs **only in the admin tab**. `POST /batch/generate` is time-boxed (`time_budget`, default 15 s, max 45 s, at least one image) and returns `remaining`; the browser re-queues those IDs and continues. The scan state is persisted per user, so a reload offers **Continue generation** for every ID whose status is not `saved` (see D-027). There is no WP-Cron, no CLI command and no run lock.
 - No automated tests. Verification recipes are in the `baiaat-verify` skill.
 
 ## Documentation ownership

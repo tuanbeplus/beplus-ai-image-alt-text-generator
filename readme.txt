@@ -66,8 +66,17 @@ By default, the scanner only targets images missing alt text. You can choose to 
 
 Use a vision model that writes the answer directly: `gemini-3.5-flash-lite`, `gpt-4o-mini`, or `claude-3-5-haiku`. Skip models whose name contains thinking, reasoner, medium, pro, o1, or o3. Those spend the token budget on hidden reasoning and return an empty alt text. Raising Max Output Tokens does not fix that.
 
+= How does the scan find images added by page builders? =
+The scan reads attachment meta, post content, builder and custom-field data, image fields, term data, and optionally rendered page HTML. Images stored only inside builder data (Elementor, ACF, Divi-style layouts, and similar) are matched to the media library by their upload path. Alt text is always written to the attachment; page content and saved HTML are never edited. If a builder hard-codes an empty alt attribute, the scan reports the URL as unresolved instead of rewriting markup.
+
+= Why are some image URLs counted as unresolved? =
+The URL did not match any attachment, usually because it is a theme/plugin asset, a hotlink, or a CDN/offloaded path that no longer matches the stored file. They are reported so nothing is dropped silently.
+
+= How do I process thousands of images faster? =
+Generation runs in the admin tab in small, time-boxed requests: each request handles as many images as it can in about 15 seconds (always at least one) and hands the rest back, so no single request hits a PHP or proxy timeout. Scan results, IDs and row statuses are saved per user, so if the tab is closed or the run is interrupted, reopening the Bulk Generator rebuilds the table and shows a **Continue generation** button that picks up exactly the images that were not saved yet. A 7,000-image library can take hours; start it with **Generate All** and leave the tab open, or come back later and continue. Do not run the same batch in two tabs at once.
+
 = Does it work on local development sites like Local by Flywheel? =
-Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Image Encoding** option in Settings. The image bytes are sent directly to the Vision API securely.
+Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Image Encoding** option in Settings. The image bytes are sent directly to the Vision API securely. On non-production sites the Bulk Generator also shows a **Clear alt text in this scope** button so you can re-run tests; it snapshots first and only deletes attachment alt text.
 
 == Changelog ==
 

@@ -52,9 +52,12 @@ class GeneralTab {
 						<option value="all_media" <?php selected( $settings['default_scope'], 'all_media' ); ?>>
 							<?php esc_html_e( 'All Media Library Images (Entire Library)', 'beplus-ai-image-alt-text-generator' ); ?>
 						</option>
+						<option value="frontend" <?php selected( $settings['default_scope'], 'frontend' ); ?>>
+							<?php esc_html_e( 'Front End (Content, Builders, Rendered HTML)', 'beplus-ai-image-alt-text-generator' ); ?>
+						</option>
 					</select>
 					<p class="description">
-						<?php esc_html_e( 'Choose which images the scanner targets by default. "All Linked Media" safely skips utility icons and site logos.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'Choose which images the scanner targets by default. "All Linked Media" safely skips utility icons and site logos. "Front End" also reads builder data and rendered page markup.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>

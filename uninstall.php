@@ -15,8 +15,18 @@ $beplus_alt_text_cleanup  = is_array( $beplus_alt_text_settings ) && ! empty( $b
 
 if ( $beplus_alt_text_cleanup ) {
 	delete_option( 'beplus_ai_image_alt_text_generator_settings' );
+	delete_option( 'beplus_alt_text_background_job' );
+	delete_option( 'beplus_alt_text_legacy_queue_cleaned' );
 	delete_transient( 'beplus_alt_text_batch_queue' );
 	delete_transient( 'beplus_alt_text_scan_stats' );
+	delete_transient( 'beplus_alt_text_queue_tick' );
+	wp_clear_scheduled_hook( 'beplus_alt_text_background_tick' );
+
+	global $wpdb;
+	$wpdb->delete( $wpdb->usermeta, array( 'meta_key' => 'beplus_alt_text_scan_state' ) );
+	if ( function_exists( 'as_unschedule_all_actions' ) ) {
+		as_unschedule_all_actions( 'beplus_alt_text_background_tick', array(), 'beplus-alt-text' );
+	}
 
 	// Remove stored backup snapshots from uploads.
 	$beplus_alt_text_upload = wp_upload_dir();

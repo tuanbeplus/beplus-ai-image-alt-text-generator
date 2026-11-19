@@ -2,18 +2,28 @@
 
 ## Open correctness issues
 
-_None open as of 2026-11-17._ New findings are added here only after they are
+_None open as of 2026-11-19._ New findings are added here only after they are
 reproduced (bootstrap script / REST call / DB query), not from reading code alone.
 
 ## Open quality work
+
+- [ ] Discovery reads builder meta with leading-wildcard `LIKE` queries. Correct but slow
+      on very large `postmeta` tables; consider a dedicated index or row-count budget later.
+- [ ] Offloaded or renamed uploads (CDN rewrite without `_wp_attached_file` parity) may not
+      resolve. They are counted as unresolved URLs, not silently dropped.
+- [ ] Builder-baked `alt=""` inside saved markup is reported, not rewritten (see D-023).
+      A future read-only report could list those files/templates.
+- [ ] Loopback-blocked hosts cannot run the rendered-HTML pass. A warning is shown and DB
+      discovery still runs; the remaining work is detecting the block earlier in the UI
+      setting flow.
 
 - [ ] Run PHPCS/WPCS in a reproducible environment (`vendor/` must be installed via
       `composer install`; the plugin itself never requires it at runtime).
 - [ ] Add automated coverage: PHPUnit for `RuleValidator`, `PromptBuilder`,
       `Scanner::scan`, `SettingsRegistry::sanitize_settings`; a REST smoke test for
       `scan → generate (mocked provider)`.
-- [ ] Persist bulk-generation progress so a run survives a page reload (the queue is
-      in-memory; Stop only halts after the in-flight chunk).
+- [ ] Optional: let the user set the request time budget. It is fixed at 15 s in
+      `bulk-generator.js` (server cap 45 s); slow hosts may want a number they can lower.
 - [ ] CSV export of a completed run.
 - [ ] Per-image rollback from the Backups UI.
 - [ ] WordPress.org Plugin Check pass and screenshot set.
@@ -29,6 +39,19 @@ reproduced (bootstrap script / REST call / DB query), not from reading code alon
   discovery uses the direct API or the static fallback.
 
 ## Completed recently
+
+### 2026-11-19
+
+- [x] **Browser-only generation with time-boxed chunks and resume.** The WP-CLI runner,
+      `RunLock`, `/cli/*` routes, the `cli_binary` setting and `src/CLI/` were all removed.
+      `POST /batch/generate` now takes `time_budget` (default 15 s, max 45 s, always at least
+      one image) and returns `remaining`, which the browser re-queues at the front of its
+      25-ID chunk queue. The persisted scan state powers a **Continue generation (N)** button
+      after a reload. See D-027.
+- [x] **WP-Cron queue removed.** `BackgroundQueue`, `QueueController` and the
+      `beplus_alt_text_background_tick` cron hook are gone; `Plugin::boot()` cleans the legacy
+      option/transient once. The intermediate detached WP-CLI runner built on top of this was
+      removed the same day (D-024 and D-026 are superseded).
 
 ### 2026-11-18
 

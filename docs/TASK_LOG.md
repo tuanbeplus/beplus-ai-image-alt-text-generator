@@ -224,3 +224,105 @@
   - `admin/scss/admin.scss` — `.beplus-model-note`.
 - **Verification:** `php -l` and Stylelint clean. Providers, Documentation, and General tabs render the thinking-model warning.
 
+### 2026-11-19 — Builder/content discovery, background queue, WP-CLI
+- **Agent:** deepseek-v4.1-flash-free
+- **Goal:** Make a ~7000-image live builder site (Elementor/ACF/Divi-style storage) find and process every image, not just attachment featured-image meta, without rewriting page HTML.
+- **Changed:**
+  - `src/Engine/AttachmentResolver.php` — new host-agnostic URL→attachment index over `_wp_attached_file`; strips `-WxH`, `-scaled`, `-rotated`, swaps extensions, unique-basename fallback; ignores theme/plugin/core/gravatar URLs; `filter_image_ids()` and `utility_ids()`.
+  - `src/Engine/ContentDiscovery.php` — new layered, bounded discovery: `content → meta → acf → tacf → tdesc → tmeta`, plus `crawl` of rendered HTML (home/posts/shop, published singulars, public term archives). Each REST chunk is small; the cursor is persisted. Stops the crawl with a warning when every fetch is a connection error.
+  - `src/REST/ScanController.php` — new `POST /scan/discover` and `POST /scan/clear-alt` (403 on production); scan response carries `discover`; scan state stores a sanitized `discovery` cursor.
+  - `src/Engine/Scanner.php` — `frontend` in `SCOPES`, frontend featured/parent/gallery/term pass, `with_product_variations()`.
+  - `src/Batch/BackgroundQueue.php`, `src/REST/QueueController.php` — chained background generation (Action Scheduler or WP-Cron, 2 images/tick), single-run transient lock, start/pause/resume/stop/status.
+  - `src/CLI/Commands.php` — `wp beplus-alt scan|generate|clear` with `--scope`, `--post-types`, `--taxonomies`, `--all`, `--rendered`, `--shard=i/n`, `--throttle`; released via shutdown function; shares the queue lock.
+  - `src/Storage/MetaWriter.php` — `delete_alt_text_bulk()`.
+  - `src/Core/Plugin.php`, `src/Core/AssetLoader.php` — register queue hook/controller and CLI; new i18n strings.
+  - `src/Admin/BulkGeneratorPage.php`, `src/Settings/Tabs/GeneralTab.php`, `src/Settings/SettingsRegistry.php` — frontend scope, rendered-HTML checkbox, clear-alt (non-production), background button + CLI hint, frontend as a valid default scope.
+  - `admin/js/src/bulk-generator.js`, `admin/scss/admin.scss` — discovery orchestration/append/resume/stop, clear-alt flow, queue polling, rendered-option locking, styles.
+  - `uninstall.php` — queue option, locks, scheduled hook, Action Scheduler group, scan-state user meta.
+  - `docs/` + `AGENTS.md` + `readme.txt` — D-023…D-025, TODO notes, architecture map, FAQ.
+  - Compiled assets regenerated in **development** mode (unminified + `*.map`) with a one-off webpack run; no production build was made.
+- **Verification:** `php -l` clean on every changed/new PHP file; ESLint and Stylelint clean. Bootstrap (Local DB, environment `local`): `AttachmentResolver::resolve()` maps attachment 1616's `-768x768` and original URLs to 1616 and returns 0 for theme/plugin URLs; the `discover` walk returned 73 IDs over 37 bounded steps; the `crawl` walk returned 100 IDs across home, singulars and term archives; `Scanner::scan('frontend')` returned 1 missing of 30 linked; `/scan` response includes `discover`; `/scan/state` round-trips `discovery`; `BackgroundQueue::start([])` rejects cleanly, `stop()` returns idle with no lock; `Commands::register()` registers `beplus-alt` under a stubbed `WP_CLI`; the generator page renders the new checkbox, clear/background buttons, frontend option and status containers. Local counts are not treated as a live expectation.
+- **Notes / follow-ups:** Rendering is verified by markup only (no browser). Builder-baked `alt=""` is reported via the unresolved count, not edited. Offloaded filenames that no longer match `_wp_attached_file` stay unresolved (documented). `wp` is not on PATH in this shell, so CLI execution was verified by class registration, not a live `wp` run.
+
+### 2026-11-19 — WP-Cron queue replaced by a detached WP-CLI runner
+- **Agent:** deepseek-v4.1-flash-free
+- **Goal:** Remove the failing WP-Cron background queue and replace it with a same-server detached WP-CLI run that self-checks the environment and shows live progress in the admin UI.
+- **Changed:**
+  - `src/Batch/BackgroundQueue.php`, `src/REST/QueueController.php` — deleted.
+  - `src/Batch/RunLock.php` — new shared single-run lock (transient `beplus_alt_text_run_lock`, 6 h TTL, acquire/release/refresh/holder). Shard owners (`shard-<slice>-<pid>`) may hold it together because they cover disjoint IDs; a normal run is still exclusive.
+  - `src/CLI/Runner.php` — new: `detect()` (PHP CLI binary, WP-CLI binary via `cli_binary`/PATH/`wp-cli.phar`, `exec`/`proc_open`, writable `uploads/beplus-alt-runs/`), non-blocking detached spawn `( cd ABSPATH && nohup CMD > out 2>&1 < /dev/null ) > /dev/null 2>&1 &`, forwards `mysqli`/`pdo_mysql`/`mysql` socket ini to the child, reads progress JSON, tails the JSONL log, stop via stop file, `forget()` deletes run files.
+  - `src/REST/CliController.php` — new `/cli/environment|status|start|stop|forget` routes.
+  - `src/CLI/Commands.php` — `generate` accepts `--ids`, `--ids-file`, `--progress-file`, `--stop-file`, `--log-file`, `--lock-owner`; atomic progress JSON with `pid`; per-image JSONL log; shutdown handler writes `failed`; fixed the invalid `[--shard=<index/parts>]` synopsis.
+  - `src/Core/Plugin.php` — register `CliController`, drop the cron hook, one-time `cleanup_legacy_background_queue()` guarded by `beplus_alt_text_legacy_queue_cleaned`.
+  - `src/Admin/BulkGeneratorPage.php` — `btn-generate-cli`, `#cli-note` (reasons + Settings link when unavailable), `#cli-panel` progress markup.
+  - `admin/js/src/bulk-generator.js`, `admin/scss/admin.scss` — `initCliRunner()` polling/stop/dismiss, `state.cliRunning` guard, post-run row refresh from `scan/rows`, `.beplus-cli-note` / `.beplus-cli-panel` / `.beplus-cli-log`.
+  - `src/Settings/SettingsRegistry.php`, `src/Settings/Tabs/GeneralTab.php` — `cli_binary` default + sanitize (+ environment cache flush), WP-CLI Runner card with the live environment check.
+  - `src/Core/AssetLoader.php` — CLI i18n strings replace the queue ones.
+  - `uninstall.php` — new option/transient, `beplus-alt-runs` directory cleanup, keeps legacy cron cleanup.
+  - `docs/`, `AGENTS.md`, `readme.txt`, `.agents/skills/` — queue references replaced; D-024 rewritten, D-026 added.
+  - Compiled assets regenerated in **development** mode (unminified + `*.map`).
+- **Verification:** `php -l` clean on every changed PHP file; ESLint and Stylelint clean. Bootstrap (Local DB, environment `local`, `cli_binary` = Local's `wp-cli.phar`): `/cli/*` routes registered and no `/queue` routes; `detect()` returned `available=true`; a held lock blocked `Runner::start()`; a real run went `starting → running → done` and wrote a real alt text to attachment 1616 (`{"id":1616,"status":"success"}` in the log); `stop()` returned `stopping` and the run finished as `stopped` with "Stopped by request."; the generator page renders the CLI button/panel and no old background button; Settings renders "WP-CLI Runner" and `id="cli_binary"`. Local counts are mechanism checks only.
+- **Notes / follow-ups:** `Runner::start()` returns after the spawn (~0.1 s) but the child needs ~2–7 s for the first image; the UI polls, so this is expected. The bare `cd && nohup … &` form blocked `exec()` until the child exited, hence the parenthesised redirect. Socket forwarding is required on Local-style hosts. `wp` is not on PATH locally; the runner found Local's phar only because `cli_binary` was set, and that setting was restored to empty afterwards. Test artifacts (alts, snapshots, `uploads/beplus-alt-runs/`, options) were cleaned.
+- **Follow-up (same day):** `RunLock` now stores an owner map so `--shard=0/4` actually works. Shard owners (`shard-<slice>-<pid>`) may hold the lock together; a normal (non-shard) run is still exclusive. Verified with two real shard processes (`--shard=0/2`, `--shard=1/2`) on attachments 1616/1615: both finished `done` (1/1 each), lock ended empty, snapshots removed, alts restored.
+
+### 2026-11-19 — CLI runner removed; in-tab generation is time-boxed and resumable
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Drop the CLI direction entirely and make the original in-browser generator safe for a ~7,000-image library.
+- **Changed:**
+  - `src/CLI/Runner.php`, `src/CLI/Commands.php`, `src/Batch/RunLock.php`, `src/REST/CliController.php` — deleted (with `src/CLI/`).
+  - `src/Core/Plugin.php` — removed the `CliController`/`Commands` imports, the `WP_CLI` branch and the `/cli/*` registration; the one-time legacy cron cleanup stays.
+  - `src/Admin/BulkGeneratorPage.php` — CLI button, note and panel replaced by `#btn-generate-resume` + `#resume-label` (hidden until needed); `Runner::detect()` removed.
+  - `src/Core/AssetLoader.php` — CLI i18n keys removed, `resumeGeneration` added.
+  - `src/Settings/SettingsRegistry.php`, `src/Settings/Tabs/GeneralTab.php` — `cli_binary` default/sanitize and the WP-CLI Runner card removed.
+  - `uninstall.php` — `cli_run` option, `run_lock`/`cli_environment` transients and `beplus-alt-runs` cleanup removed.
+  - `src/REST/BatchController.php` — `generate_batch()` now loops with a `time_budget` (default 15 s, capped at 45 s, always processes at least one image) and returns `results` + `remaining`; `RateLimiter` throttling moved inline. `BatchProcessor::process_batch()` is now unused by the controller but left in place.
+  - `admin/js/src/bulk-generator.js` — `initCliRunner()`/`refreshRowsAfterRun()`/`cliRunning` gone; `batchSize` 25, `time_budget: 15`, `remaining` pushed to the front of `state.queue`, zero-result response marks the chunk failed, new `pendingIds()` / `updateResumeButton()` and a resume click handler wired into restore, start and finish.
+  - `admin/scss/admin.scss` — `.beplus-cli-*` rules removed.
+  - `src/REST/ScanController.php`, `src/Engine/AttachmentResolver.php` — stale WP-CLI wording in a message and a docblock removed.
+  - `docs/` (`ARCHITECTURE`, `AI_CONTEXT`, `DECISIONS` D-024/D-026 superseded + D-027 added, `TODO`, this log), `AGENTS.md` §4, `readme.txt`, `.agents/skills/baiaat-architecture|baiaat-ai-contracts` — CLI references removed, new chunk/resume contract documented.
+  - Compiled assets regenerated in **development** mode (unminified + `*.map`).
+- **Verification:** `php -l` clean on every changed PHP file; ESLint and Stylelint clean; `grep` shows no `Cli`/`RunLock`/`cli_binary`/`beplus-alt-runs` references left in `src/`, `admin/`, `uninstall.php` or the docs (only intentional "do not reintroduce" notes). REST via bootstrap on the Local DB: `rest_get_server()` has `/batch/generate` and zero `/cli/*` routes; `POST /batch/generate` with `time_budget: 0.001` returned 1 result and `remaining: [1615,1614]`, and a follow-up call with budget 30 processed both (`remaining: []`). Generator page render contains `btn-generate-resume`/`resume-label` and none of `cli-panel`/`btn-generate-cli`/`cli-note`/`cli-log`; Settings → General renders neither "WP-CLI" nor `cli_binary`. Test alts written to 1614/1615/1616 were reset to empty afterwards.
+- **Notes / follow-ups:** Time-boxing bounds each request but not total throughput — a 7,000-image run still takes hours and depends on leaving the tab open; closing it is safe because the scan state (IDs + statuses) is persisted per user and the next visit offers **Continue generation (N)**. Snapshot is created on the first chunk of every run, including a resume. Resume logic was verified by state/markup reading only (no browser available). There is no cross-process lock any more: running the same batch in two tabs is unsupported.
+
+### 2026-11-19 — Selected provider no longer silently replaced by Gemini
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Reported symptom: `active_provider` is saved as `commandcode` but the generator page still shows Gemini.
+- **Root cause:** `commandcode_api_key` was empty in the option, `CommandCodeProvider::is_configured()` returned false, and `ProviderRegistry::get_active_provider()` fell back to the first configured provider — Gemini, which is always configured via the bundled free key. Both the page pill and `BatchProcessor` therefore used Gemini with no message.
+- **Changed:**
+  - `src/Providers/ProviderRegistry.php` — removed the silent fallback; the method returns the saved provider only (docblock states callers must check `is_configured()`).
+  - `src/Batch/BatchProcessor.php` — the not-configured error now names the selected provider and points at Settings → API Providers (or says the saved provider id does not exist).
+  - `src/Admin/BulkGeneratorPage.php` — the warning notice names the selected provider instead of the stale "Gemini, OpenAI, or Claude" copy; the pill now shows "Provider: Command Code (commandcode.ai) (Missing API Key)".
+  - `src/Settings/Tabs/ApiProvidersTab.php` — new inline warning at the top of the tab when the active provider has no key.
+  - `docs/DECISIONS.md` — D-028 added; `AGENTS.md` §4 line added.
+- **Verification:** `php -l` clean on all four PHP files. Bootstrap (Local DB, `active_provider=commandcode`, key empty): `get_active_provider()` returns Command Code with `is_configured()=0` (previously Gemini); generator page pill reads "Provider: Command Code (commandcode.ai) (Missing API Key)" and the notice names Command Code; Providers tab renders the new warning; `POST /batch/generate` returns `status=error` with "The selected AI provider (Command Code (commandcode.ai)) is not configured…" and leaves alt text empty. With a temporary dummy key, `process_single()` hit `provider=commandcode` and failed with the gateway's "Invalid 'Authorization' header or token." (2.8 s), proving the selection is honoured; the key was then restored to empty and the test log file removed.
+- **Notes / follow-ups:** The user still has to enter a real Command Code key; nothing was written to their option. `commandcode_model` is currently `deepseek/deepseek-v4.1-flash` — a reasoning model will likely return empty content, so switch to a direct-answer model when adding the key.
+
+### 2026-11-19 — Scan Targets card: roomier layout
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** The “1. Scan Targets” card looked cramped (options block glued to the filter bar, wall of description text, clear-alt row jammed against the button).
+- **Changed:**
+  - `src/Admin/BulkGeneratorPage.php` — the rendered-HTML checkbox + hint are wrapped in `.beplus-scan-option`; the clear-alt row is a `div` (was a `p`) so it can hold a button.
+  - `admin/scss/admin.scss` — filter bar padding/gap up (20/22 px, 18 px gap), select + scan button + checkbox all 40 px tall; `.beplus-scan-options` now separated by a top border with 20/18 px spacing; `.beplus-scan-option` is a grid with a bold 13 px label and a 12.5 px muted hint capped at 78 ch; `.beplus-scan-options__tools` wraps with a divider above and a 56 ch hint; discovery status margin 16 px. Fixed the checkbox label specificity that kept “ONLY IMAGES MISSING ALT TEXT” uppercase.
+  - Compiled assets regenerated in **development** mode.
+- **Verification:** `php -l` clean; Stylelint and webpack build clean. Rendered the page through the plugin container and screenshotted the card headlessly with Chrome at 1280 px and 820 px (WP admin CSS + `admin/css/admin.css`): single-row layout on wide screens, stacked with a full-width Scan button under 900 px, both checkbox labels sentence case, no overflow.
+- **Notes / follow-ups:** Screenshots come from a static snapshot of the rendered markup, not the logged-in admin; `button-primary` appears grey there because `wp-admin/css/colors` is not loaded. Markup IDs/classes used by `bulk-generator.js` are unchanged.
+
+### 2026-11-19 — Banner artwork in the generator header
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Use the supplied banner image (`admin/imgs/beplus-ai-alt-text-generator-banner.webp`, 1200×200) as the generator page header background.
+- **Changed:**
+  - `src/Admin/BulkGeneratorPage.php` — `.beplus-alt-header` gets an inline `--beplus-header-banner: url(...)` custom property built from `$this->plugin_url`, so the path is correct for any install location and no build step has to resolve the image.
+  - `admin/scss/admin.scss` — header is a flex column, `min-height: 200px` (matches the 6:1 artwork, so nothing is cropped), layered `background-image`: a 96° gradient that is ~94% dark navy on the left and fades to transparent by 86% over the artwork, then `var(--beplus-header-banner, <old brand gradient>)` at `right center / cover`. Below 900 px the artwork is dropped for the plain brand gradient (at that width `cover` would crop the illustration behind the heading). `padding` kept at the user's 42 px.
+  - Compiled assets regenerated in **development** mode.
+- **Verification:** `php -l`, Stylelint, webpack build clean. Rendered the page through the plugin container and screenshotted headlessly at 1280, 760 and 480 px: desktop shows the full artwork (WP sidebar, product rows, SEO/Accessibility/WooCommerce pills) with the heading over the empty left half at readable contrast; narrow widths fall back to the gradient with no overflow or text clipping.
+- **Notes / follow-ups:** No webpack image rule exists (`url()` in SCSS would fail to resolve), hence the inline custom property. The header is 200 px tall now instead of ~180 px. Artwork text ("Generate Alt Text" etc.) is baked into the image and is decorative only; the real heading stays real HTML text.
+
+### 2026-11-19 — Banner artwork on the Settings header; shared header mixin
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Give the settings page header the same branded banner as the generator page.
+- **Changed:**
+  - `admin/scss/admin.scss` — new `@mixin beplus-header-banner` (flex column, layered left-dark gradient + `var(--beplus-header-banner, brand gradient)` at `right center / cover`, plain gradient below 900 px). Both `.beplus-alt-header` and `.beplus-alt-settings__header` `@include` it instead of duplicating the rules. Settings header uses `aspect-ratio: 6 / 1` (1100 px wide → ~183 px tall) so the 6:1 artwork is never cropped; `auto` below 900 px. `.beplus-alt-settings__badge` gets `align-self: flex-start` — as a direct flex child it was being blockified and stretched into a full-width bar.
+  - `src/Settings/SettingsRegistry.php` — `.beplus-alt-settings__header` gets the same inline `--beplus-header-banner: url(...)` custom property.
+  - Compiled assets regenerated in **development** mode.
+- **Verification:** `php -l`, Stylelint (had to add the required blank line after `@include`), webpack build clean. Rendered the settings page through the container and screenshotted headlessly at 1280 and 760 px: full artwork with readable text at desktop, compact gradient fallback on narrow widths, badge renders as a small pill instead of a full-width bar (a zoomed crop confirmed the SEO/Accessibility/WooCommerce pills are not clipped).
+- **Notes / follow-ups:** The artwork is now referenced from two places (`BulkGeneratorPage`, `SettingsRegistry`); if it is ever replaced, both inline styles need updating. Generator header stays 200 px (1200 px wide) vs settings ~183 px (1100 px wide) — same 6:1 ratio, slightly different size.

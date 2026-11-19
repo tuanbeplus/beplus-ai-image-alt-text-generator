@@ -14,7 +14,7 @@
 		total: 0,
 		done: 0,
 		startTime: 0,
-		batchSize: 10,
+		batchSize: 25,
 		snapshotIds: [],
 		singleRow: false,
 		singleRowId: 0,
@@ -24,7 +24,13 @@
 		taxonomies: [],
 		stats: { total_targeted: 0, missing_alt: 0, has_alt: 0 },
 		statuses: {},
-		allIds: []
+		allIds: [],
+		idSet: {},
+		crawledIds: [],
+		restrictToRendered: false,
+		unresolved: 0,
+		discoveryStop: false,
+		discovery: { active: false, phase: '', cursor: '', rendered: false, unresolved: 0, warning: '' }
 	};
 
 	var saveTimer = null;
@@ -64,6 +70,7 @@
 		initTableSelection();
 		initGeneration();
 		initQuickButtons();
+		initClearAlt();
 		restoreScanState();
 	} );
 
@@ -76,7 +83,12 @@
 
 		function sync( animate ) {
 			var open = 'advanced' === $scope.val();
+			var frontend = 'frontend' === $scope.val();
 			$panel.toggleClass( 'is-open', open );
+			$( '#scan_rendered' ).prop( 'disabled', frontend );
+			if ( frontend ) {
+				$( '#scan_rendered' ).prop( 'checked', true );
+			}
 
 			if ( animate ) {
 				$panel.stop( true, true )[ open ? 'slideDown' : 'slideUp' ]( 120 );
@@ -164,22 +176,34 @@
 					state.allIds = ( response.attachment_ids || [] ).map( function ( id ) {
 						return parseInt( id, 10 );
 					} );
+					rememberIds( state.allIds, true );
 					state.stats = {
 						total_targeted: parseInt( response.total_targeted, 10 ) || 0,
 						missing_alt: parseInt( response.missing_alt, 10 ) || 0,
 						has_alt: parseInt( response.has_alt, 10 ) || 0
 					};
 					state.statuses = {};
+					state.unresolved = 0;
+					state.crawledIds = [];
+					state.discoveryStop = false;
+					state.restrictToRendered = 'all_media' === scope && $( '#scan_rendered' ).is( ':checked' );
 
 					renderStats( state.stats );
 					renderRows( response.items || [] );
 					$( '#review-panel' ).slideDown();
-					persistState( true );
+
+					var phases = discoveryPhases();
+					var shouldDiscover = ( phases.length && false !== response.discover ) || state.restrictToRendered;
+					if ( shouldDiscover ) {
+						runDiscovery( phases, 0, '' );
+					} else {
+						state.discovery = { active: false, phase: '', cursor: '', rendered: false, unresolved: 0, warning: '' };
+						persistState( true );
+						$btn.prop( 'disabled', false ).removeClass( 'is-loading' );
+					}
 				} )
 				.fail( function () {
 					window.alert( beplusAltText.i18n.requestFailed );
-				} )
-				.always( function () {
 					$btn.prop( 'disabled', false ).removeClass( 'is-loading' );
 				} );
 		} );
@@ -223,7 +247,8 @@
 				taxonomies: state.taxonomies,
 				stats: state.stats,
 				attachment_ids: state.allIds,
-				statuses: state.statuses
+				statuses: state.statuses,
+				discovery: state.discovery
 			} ),
 			contentType: 'application/json; charset=utf-8',
 			dataType: 'json'
@@ -245,7 +270,8 @@
 			.done( function ( response ) {
 				var saved = response && response.state ? response.state : null;
 
-				if ( ! saved || ! Array.isArray( saved.attachment_ids ) || saved.attachment_ids.length === 0 ) {
+				var resume = saved && saved.discovery && saved.discovery.active;
+				if ( ! saved || ! Array.isArray( saved.attachment_ids ) || ( saved.attachment_ids.length === 0 && ! resume ) ) {
 					return;
 				}
 
@@ -257,12 +283,24 @@
 				state.taxonomies = saved.taxonomies || [];
 				state.stats = saved.stats || { total_targeted: saved.attachment_ids.length, missing_alt: 0, has_alt: 0 };
 				state.statuses = saved.statuses && typeof saved.statuses === 'object' ? saved.statuses : {};
-				state.allIds = saved.attachment_ids.map( function ( id ) {
+				state.allIds = ( saved.attachment_ids || [] ).map( function ( id ) {
 					return parseInt( id, 10 );
 				} );
+				rememberIds( state.allIds, true );
+				state.discovery = saved.discovery || state.discovery;
+				state.unresolved = state.discovery.unresolved || 0;
+				if ( state.discovery.rendered ) {
+					$( '#scan_rendered' ).prop( 'checked', true );
+				}
 
 				renderStats( state.stats );
-				loadRestoredRows();
+				loadRestoredRows( function () {
+					updateResumeButton();
+
+					if ( state.discovery && state.discovery.active && state.discovery.phase ) {
+						runDiscovery( [ state.discovery.phase ].concat( remainingPhases( state.discovery.phase ) ), 0, state.discovery.cursor || '' );
+					}
+				} );
 			} );
 	}
 
@@ -292,7 +330,7 @@
 	/**
 	 * Rebuild the table rows for a restored scan, in chunks.
 	 */
-	function loadRestoredRows() {
+	function loadRestoredRows( done ) {
 		var ids = state.allIds.slice();
 		var chunkSize = 200;
 		var index = 0;
@@ -305,6 +343,9 @@
 				$( '#check-all-images' ).prop( 'checked', false );
 				applySavedStatuses();
 				updateSelectionCount();
+				if ( done ) {
+					done();
+				}
 				return;
 			}
 
@@ -481,6 +522,42 @@
 	}
 
 	/**
+	 * IDs in the current scan that were not saved yet.
+	 *
+	 * Only meaningful when a previous run left statuses behind; a fresh scan
+	 * returns an empty list so the resume button stays hidden.
+	 *
+	 * @return {Array} Attachment IDs.
+	 */
+	function pendingIds() {
+		if ( ! state.allIds.length || ! Object.keys( state.statuses ).length ) {
+			return [];
+		}
+
+		return state.allIds.filter( function ( id ) {
+			return 'saved' !== state.statuses[ id ];
+		} );
+	}
+
+	/**
+	 * Show "Continue generation" after an interrupted run.
+	 */
+	function updateResumeButton() {
+		var $btn = $( '#btn-generate-resume' );
+		var pending = state.running ? [] : pendingIds();
+
+		if ( ! pending.length || state.singleRow ) {
+			$btn.hide();
+			return;
+		}
+
+		$( '#resume-label' ).text(
+			beplusAltText.i18n.resumeGeneration + ' (' + pending.length.toLocaleString() + ')'
+		);
+		$btn.show();
+	}
+
+	/**
 	 * Wire the three generation entry points.
 	 */
 	function initGeneration() {
@@ -500,6 +577,11 @@
 		$( '#btn-generate-all' ).on( 'click', function ( e ) {
 			e.preventDefault();
 			startGeneration( collectIds( '.beplus-row-check' ), false );
+		} );
+
+		$( '#btn-generate-resume' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			startGeneration( pendingIds(), false );
 		} );
 
 		$( '#btn-cancel-generating' ).on( 'click', function ( e ) {
@@ -589,6 +671,8 @@
 		state.singleRow = !! singleRow && ids.length === 1;
 		state.singleRowId = state.singleRow ? ids[ 0 ] : 0;
 
+		updateResumeButton();
+
 		if ( state.singleRow ) {
 			// Show a spinner over the row's textarea instead of the top progress bar.
 			$( '#item-row-' + state.singleRowId ).find( '.beplus-col-gen' ).addClass( 'is-loading' );
@@ -637,21 +721,40 @@
 			data: JSON.stringify( {
 				attachment_ids: chunk,
 				is_first_batch: isFirst,
-				all_target_ids: isFirst ? state.snapshotIds : []
+				all_target_ids: isFirst ? state.snapshotIds : [],
+				time_budget: 15
 			} ),
 			contentType: 'application/json; charset=utf-8',
 			dataType: 'json'
 		} )
 			.done( function ( response ) {
-				if ( response && response.success && response.results ) {
-					markRows( response.results );
-					state.done += chunk.length;
-					updateProgress();
-				} else {
+				if ( ! response || ! response.success || ! Array.isArray( response.results ) ) {
 					markRowsFailed( chunk, ( response && response.error ) || beplusAltText.i18n.requestFailed );
 					state.done += chunk.length;
 					updateProgress();
+					return;
 				}
+
+				var results = response.results;
+				var remaining = Array.isArray( response.remaining ) ? response.remaining : [];
+
+				// The server time-boxes each request and hands back what it did
+				// not reach; sending them again would loop forever.
+				if ( ! results.length ) {
+					markRowsFailed( chunk, beplusAltText.i18n.requestFailed );
+					state.done += chunk.length;
+					updateProgress();
+					return;
+				}
+
+				markRows( results );
+				state.done += results.length;
+
+				if ( remaining.length ) {
+					state.queue = remaining.concat( state.queue );
+				}
+
+				updateProgress();
 			} )
 			.fail( function () {
 				markRowsFailed( chunk, beplusAltText.i18n.requestFailed );
@@ -765,6 +868,8 @@
 		} else {
 			$( '#progress-current-info' ).html( '<strong class="beplus-progress-done">' + esc( message ) + '</strong>' );
 		}
+
+		updateResumeButton();
 	}
 
 	/**
@@ -856,6 +961,338 @@
 				} )
 				.fail( function () {
 					$status.html( '<span class="beplus-error-text">' + esc( beplusAltText.i18n.requestFailed ) + '</span>' );
+				} )
+				.always( function () {
+					$btn.prop( 'disabled', false );
+				} );
+		} );
+	}
+
+	/**
+	 * Phases to run after the fast attachment scan.
+	 *
+	 * @return {Array} Phase names.
+	 */
+	function discoveryPhases() {
+		var phases = [];
+		if ( 'all_media' !== state.scope ) {
+			phases.push( 'discover' );
+		}
+		if ( $( '#scan_rendered' ).is( ':checked' ) || 'frontend' === state.scope ) {
+			phases.push( 'crawl' );
+		}
+		return phases;
+	}
+
+	/**
+	 * Phases that still follow the one being resumed.
+	 *
+	 * @param {string} current Current phase.
+	 * @return {Array} Later phases.
+	 */
+	function remainingPhases( current ) {
+		var phases = discoveryPhases();
+		var index = phases.indexOf( current );
+		if ( index < 0 ) {
+			return [];
+		}
+		return phases.slice( index + 1 );
+	}
+
+	/**
+	 * Replace or extend the known-ID set.
+	 *
+	 * @param {Array}   ids   Attachment IDs.
+	 * @param {boolean} reset Drop the previous set.
+	 */
+	function rememberIds( ids, reset ) {
+		if ( reset ) {
+			state.idSet = {};
+		}
+		ids.forEach( function ( id ) {
+			state.idSet[ id ] = true;
+		} );
+	}
+
+	/**
+	 * Walk content, builder data and optional rendered HTML.
+	 *
+	 * @param {Array}  phases Phase list.
+	 * @param {number} index  Current phase index.
+	 * @param {string} cursor Opaque cursor.
+	 */
+	function runDiscovery( phases, index, cursor ) {
+		if ( state.discoveryStop || index >= phases.length ) {
+			finishDiscovery();
+			return;
+		}
+
+		var phase = phases[ index ];
+		state.discovery = {
+			active: true,
+			phase: phase,
+			cursor: cursor || '',
+			rendered: $( '#scan_rendered' ).is( ':checked' ) || 'frontend' === state.scope,
+			unresolved: state.unresolved,
+			warning: state.discovery && state.discovery.warning ? state.discovery.warning : ''
+		};
+		showDiscovery( beplusAltText.i18n.discovering );
+
+		$.ajax( {
+			url: beplusAltText.restUrl + 'scan/discover',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( {
+				scope: state.scope,
+				phase: phase,
+				cursor: cursor || '',
+				missing_only: state.missingOnly,
+				post_types: state.postTypes,
+				taxonomies: state.taxonomies
+			} ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				if ( state.discoveryStop || ! response || ! response.success ) {
+					finishDiscovery();
+					return;
+				}
+
+				if ( response.warning ) {
+					state.discovery.warning = response.warning;
+				}
+				state.unresolved += parseInt( response.unresolved, 10 ) || 0;
+
+				var incoming = ( response.ids || [] ).map( function ( id ) {
+					return parseInt( id, 10 );
+				} ).filter( function ( id ) {
+					return id > 0;
+				} );
+
+				if ( 'crawl' === phase ) {
+					incoming.forEach( function ( id ) {
+						if ( state.crawledIds.indexOf( id ) === -1 ) {
+							state.crawledIds.push( id );
+						}
+					} );
+				}
+
+				var fresh = incoming.filter( function ( id ) {
+					return ! state.idSet[ id ];
+				} );
+
+				appendDiscovered( fresh, function () {
+					showDiscovery( response.label || beplusAltText.i18n.discovering );
+					if ( response.done ) {
+						runDiscovery( phases, index + 1, '' );
+					} else {
+						runDiscovery( phases, index, response.cursor || '' );
+					}
+				} );
+			} )
+			.fail( function () {
+				finishDiscovery();
+			} );
+	}
+
+	/**
+	 * Fetch table rows for newly found IDs and append them.
+	 *
+	 * @param {Array}    ids Attachment IDs.
+	 * @param {Function} done Callback.
+	 */
+	function appendDiscovered( ids, done ) {
+		if ( ! ids.length ) {
+			done();
+			return;
+		}
+
+		rememberIds( ids, false );
+		state.allIds = state.allIds.concat( ids );
+
+		$.ajax( {
+			url: beplusAltText.restUrl + 'scan/rows',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( { attachment_ids: ids.slice( 0, 200 ) } ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				var items = ( response && response.items ) ? response.items : [];
+				appendRows( items );
+				noteNewRows( items );
+				if ( ids.length > 200 ) {
+					appendDiscovered( ids.slice( 200 ), done );
+					return;
+				}
+				done();
+			} )
+			.fail( function () {
+				done();
+			} );
+	}
+
+	/**
+	 * Append rows without wiping the table.
+	 *
+	 * @param {Array} items Row payloads.
+	 */
+	function appendRows( items ) {
+		if ( ! items.length ) {
+			return;
+		}
+
+		var $tbody = $( '#review-table-body' );
+		$tbody.find( '.beplus-empty-row' ).remove();
+		var start = $tbody.find( 'tr' ).length;
+		items.forEach( function ( item, i ) {
+			renderRow( item, start + i );
+		} );
+		updateSelectionCount();
+	}
+
+	/**
+	 * Adjust the stat cards for rows added after the fast scan.
+	 *
+	 * @param {Array} items New rows.
+	 */
+	function noteNewRows( items ) {
+		if ( state.missingOnly ) {
+			state.stats.total_targeted = state.allIds.length;
+			state.stats.missing_alt = state.allIds.length;
+		} else {
+			items.forEach( function ( item ) {
+				if ( item.old_alt ) {
+					state.stats.has_alt += 1;
+				} else {
+					state.stats.missing_alt += 1;
+				}
+			} );
+			state.stats.total_targeted = state.allIds.length;
+		}
+		renderStats( state.stats );
+	}
+
+	/**
+	 * Stop the extra passes and persist what was found.
+	 */
+	function finishDiscovery() {
+		var warning = state.discovery && state.discovery.warning ? state.discovery.warning : '';
+		if ( state.restrictToRendered && state.crawledIds.length && ! warning ) {
+			restrictToCrawled();
+		}
+
+		state.discovery.active = false;
+		state.discovery.unresolved = state.unresolved;
+		var message = warning || beplusAltText.i18n.discoveryDone;
+		if ( state.unresolved ) {
+			message += ' ' + state.unresolved + ' ' + beplusAltText.i18n.unresolvedUrls;
+		}
+		showDiscovery( message );
+		persistState( true );
+		$( '#btn-scan-media' ).prop( 'disabled', false ).removeClass( 'is-loading' );
+	}
+
+	/**
+	 * Keep only attachments that appeared in rendered HTML.
+	 */
+	function restrictToCrawled() {
+		var keep = {};
+		state.crawledIds.forEach( function ( id ) {
+			keep[ id ] = true;
+		} );
+		state.allIds = state.allIds.filter( function ( id ) {
+			return keep[ id ];
+		} );
+		rememberIds( state.allIds, true );
+		$( '#review-table-body tr' ).each( function () {
+			var id = parseInt( $( this ).data( 'attachment-id' ), 10 );
+			if ( ! keep[ id ] ) {
+				$( this ).remove();
+			}
+		} );
+		state.stats.total_targeted = state.allIds.length;
+		if ( state.missingOnly ) {
+			state.stats.missing_alt = state.allIds.length;
+		}
+		renderStats( state.stats );
+		updateSelectionCount();
+	}
+
+	/**
+	 * Show the discovery / crawl status line.
+	 *
+	 * @param {string} text Status text.
+	 */
+	function showDiscovery( text ) {
+		var stop = state.discovery && state.discovery.active
+			? ' <button type="button" class="button-link" id="btn-stop-discovery">' + esc( beplusAltText.i18n.stopScan ) + '</button>'
+			: '';
+		$( '#scan-discovery-status' ).html( esc( text ) + stop ).show();
+	}
+
+	/**
+	 * Clear attachment alt text. The button exists only off production.
+	 */
+	function initClearAlt() {
+		$( document ).on( 'click', '#btn-stop-discovery', function ( e ) {
+			e.preventDefault();
+			state.discoveryStop = true;
+		} );
+
+		$( '#btn-clear-alt' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			if ( state.discovery && state.discovery.active ) {
+				window.alert( beplusAltText.i18n.waitForScan );
+				return;
+			}
+			if ( ! window.confirm( beplusAltText.i18n.confirmClearAlt ) ) {
+				return;
+			}
+			if ( ! window.confirm( beplusAltText.i18n.confirmClearAltAgain ) ) {
+				return;
+			}
+
+			var $btn = $( this );
+			$btn.prop( 'disabled', true );
+
+			$.ajax( {
+				url: beplusAltText.restUrl + 'scan/clear-alt',
+				method: 'POST',
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+				},
+				data: JSON.stringify( {
+					scope: $( '#scan_scope' ).val(),
+					post_types: getAdvancedSelection().post_types,
+					taxonomies: getAdvancedSelection().taxonomies,
+					attachment_ids: state.allIds
+				} ),
+				contentType: 'application/json; charset=utf-8',
+				dataType: 'json'
+			} )
+				.done( function ( response ) {
+					if ( ! response || ! response.success ) {
+						window.alert( beplusAltText.i18n.requestFailed );
+						return;
+					}
+					window.alert( beplusAltText.i18n.clearedAlt + ' (' + ( response.cleared || 0 ) + ')' );
+					state.allIds = [];
+					state.idSet = {};
+					state.statuses = {};
+					$( '#review-table-body' ).empty();
+					$( '#review-panel' ).hide();
+					$( '#scan-stats-grid' ).hide();
+				} )
+				.fail( function ( jqXHR ) {
+					var err = ( jqXHR.responseJSON && jqXHR.responseJSON.message ) ? jqXHR.responseJSON.message : beplusAltText.i18n.requestFailed;
+					window.alert( err );
 				} )
 				.always( function () {
 					$btn.prop( 'disabled', false );

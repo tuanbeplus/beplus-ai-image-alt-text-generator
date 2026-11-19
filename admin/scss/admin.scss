@@ -17,6 +17,38 @@ $beplus-bg-card: #fff;
 $beplus-radius: 10px;
 $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
+// Shared banner treatment for both page headers (generator + settings).
+// The artwork URL arrives as `--beplus-header-banner` from PHP; the gradient
+// on top keeps white text readable on the left and fades out over the
+// illustration on the right.
+@mixin beplus-header-banner {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	color: #fff;
+	background-color: #0a4f7d;
+	background-image:
+		linear-gradient(
+			96deg,
+			rgb(2 42 70 / 94%) 0%,
+			rgb(4 62 96 / 84%) 30%,
+			rgb(6 78 118 / 45%) 55%,
+			rgb(6 78 118 / 10%) 74%,
+			rgb(6 78 118 / 0%) 86%
+		),
+		var(--beplus-header-banner, linear-gradient(135deg, #007cba 0%, #135e96 100%));
+	background-position: center, right center;
+	background-size: cover, cover;
+	background-repeat: no-repeat;
+
+	@media (width <= 900px) {
+		// The artwork is 6:1; at this width `cover` would crop it into the
+		// heading, so fall back to the plain brand gradient.
+		background-image: linear-gradient(135deg, #007cba 0%, #135e96 100%);
+	}
+}
+
 .beplus-alt-text-wrap {
 	max-width: 1200px;
 	margin: 20px 20px 40px 2px;
@@ -29,12 +61,17 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
 	// Header Banner.
 	.beplus-alt-header {
-		position: relative;
-		padding: 32px 36px;
+		@include beplus-header-banner;
+
+		min-height: 200px;
+		padding: 42px 36px;
 		margin-bottom: 24px;
 		border-radius: $beplus-radius;
-		background: linear-gradient(135deg, #007cba 0%, #135e96 100%);
-		color: #fff;
+
+		@media (width <= 900px) {
+			min-height: 0;
+			padding: 28px 24px;
+		}
 
 		&__title {
 			margin: 0;
@@ -115,8 +152,8 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 		display: grid;
 		grid-template-columns: minmax(280px, 2fr) minmax(200px, 1fr) auto;
 		align-items: end;
-		gap: 16px;
-		padding: 18px 20px;
+		gap: 18px;
+		padding: 20px 22px;
 		border: 1px solid $beplus-border;
 		border-radius: 8px;
 		background: #f8fafc;
@@ -124,7 +161,7 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 		.beplus-filter-field {
 			display: flex;
 			flex-direction: column;
-			gap: 6px;
+			gap: 8px;
 
 			label {
 				font-size: 12px;
@@ -136,7 +173,7 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
 			.beplus-select {
 				width: 100%;
-				min-height: 36px;
+				min-height: 40px;
 				margin: 0;
 			}
 
@@ -149,11 +186,11 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 			}
 		}
 
-		.beplus-checkbox-label {
+		.beplus-filter-field .beplus-checkbox-label {
 			display: inline-flex;
 			align-items: center;
 			gap: 8px;
-			min-height: 36px;
+			min-height: 40px;
 			font-size: 13px;
 			font-weight: 400;
 			text-transform: none;
@@ -164,8 +201,8 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
 		.beplus-btn-scan {
 			position: relative;
-			padding: 0 18px;
-			height: 36px;
+			padding: 0 20px;
+			height: 40px;
 			font-weight: 600;
 			display: inline-flex;
 			align-items: center;
@@ -210,6 +247,66 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 				justify-content: center;
 			}
 		}
+	}
+
+	.beplus-scan-options {
+		margin-top: 20px;
+		padding-top: 18px;
+		border-top: 1px solid $beplus-border;
+
+		.beplus-scan-option {
+			display: grid;
+			gap: 8px;
+
+			.beplus-checkbox-label {
+				display: inline-flex;
+				align-items: center;
+				gap: 8px;
+				margin: 0;
+				font-size: 13px;
+				font-weight: 600;
+				color: $beplus-dark;
+				cursor: pointer;
+			}
+
+			.description {
+				max-width: 78ch;
+				margin: 0;
+				color: $beplus-muted;
+				font-size: 12.5px;
+				line-height: 1.55;
+			}
+		}
+
+		&__tools {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px 14px;
+			margin-top: 16px;
+			padding-top: 16px;
+			border-top: 1px solid $beplus-border;
+
+			.button {
+				flex: 0 0 auto;
+			}
+
+			.description {
+				max-width: 56ch;
+				margin: 0;
+				color: $beplus-muted;
+				font-size: 12.5px;
+				line-height: 1.5;
+			}
+		}
+	}
+
+	.beplus-discovery-status {
+		margin-top: 16px;
+		padding: 8px 12px;
+		border-left: 4px solid $beplus-primary;
+		background: #f6f7f7;
+		font-size: 13px;
 	}
 
 	// Advanced scope panel.
@@ -791,12 +888,19 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 	max-width: 1100px;
 
 	&__header {
-		min-height: 160px;
+		@include beplus-header-banner;
+
+		aspect-ratio: 6 / 1;
+		min-height: 168px;
 		padding: 28px 32px;
 		margin-bottom: 18px;
 		border-radius: 8px;
-		background: linear-gradient(135deg, $beplus-primary 0%, $beplus-primary-dark 100%);
-		color: #fff;
+
+		@media (width <= 900px) {
+			aspect-ratio: auto;
+			min-height: 0;
+			padding: 24px;
+		}
 	}
 
 	h1#{&}__title {
@@ -816,6 +920,7 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 
 	&__badge {
 		display: inline-block;
+		align-self: flex-start;
 		margin-top: 20px;
 		padding: 4px 12px;
 		border-radius: 999px;

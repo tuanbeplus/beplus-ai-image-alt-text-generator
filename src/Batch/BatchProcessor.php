@@ -81,6 +81,11 @@ class BatchProcessor {
 				)
 			);
 
+			/* translators: %s: provider name selected in Settings → API Providers */
+			$error = $provider
+				? sprintf( __( 'The selected AI provider (%s) is not configured. Add its API key in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' ), $provider->get_name() )
+				: __( 'The selected AI provider does not exist. Pick one in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' );
+
 			return array(
 				'attachment_id' => $attachment_id,
 				'thumb_url'     => $thumb,
@@ -89,7 +94,7 @@ class BatchProcessor {
 				'new_alt'       => '',
 				'status'        => 'error',
 				'flags'         => array(),
-				'error'         => __( 'No configured AI Vision provider found. Please check API keys in settings.', 'beplus-ai-image-alt-text-generator' ),
+				'error'         => $error,
 			);
 		}
 

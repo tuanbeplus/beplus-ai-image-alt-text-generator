@@ -61,6 +61,28 @@ class Plugin {
 		$this->boot_registered_modules();
 
 		add_action( 'rest_api_init', array( $this, 'init_rest_controllers' ) );
+
+		$this->cleanup_legacy_background_queue();
+	}
+
+	/**
+	 * Remove the WP-Cron queue left behind by the earlier background release.
+	 *
+	 * @return void
+	 */
+	private function cleanup_legacy_background_queue(): void {
+		if ( get_option( 'beplus_alt_text_legacy_queue_cleaned' ) ) {
+			return;
+		}
+
+		if ( function_exists( 'as_unschedule_all_actions' ) ) {
+			as_unschedule_all_actions( 'beplus_alt_text_background_tick', array(), 'beplus-alt-text' );
+		}
+
+		wp_clear_scheduled_hook( 'beplus_alt_text_background_tick' );
+		delete_option( 'beplus_alt_text_background_job' );
+		delete_transient( 'beplus_alt_text_queue_tick' );
+		update_option( 'beplus_alt_text_legacy_queue_cleaned', 1, false );
 	}
 
 	/**

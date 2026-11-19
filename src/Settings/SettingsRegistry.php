@@ -130,7 +130,7 @@ class SettingsRegistry extends AbstractModule {
 
 		// General Tab.
 		if ( isset( $input['default_scope'] ) ) {
-			$valid_scopes = array( 'all_linked', 'wc_products', 'product_cats', 'pages', 'all_media' );
+			$valid_scopes = array( 'all_linked', 'wc_products', 'product_cats', 'pages', 'all_media', 'frontend' );
 			$sanitized['default_scope'] = in_array( $input['default_scope'], $valid_scopes, true )
 				? (string) $input['default_scope']
 				: $defaults['default_scope'];
@@ -333,7 +333,7 @@ class SettingsRegistry extends AbstractModule {
 		$saves = in_array( $active_tab, array( 'general', 'providers', 'rules' ), true );
 		?>
 		<div class="wrap beplus-alt-text-wrap beplus-alt-settings">
-			<div class="beplus-alt-settings__header">
+			<div class="beplus-alt-settings__header" style="<?php echo esc_attr( '--beplus-header-banner: url(' . $this->plugin_url . 'admin/imgs/beplus-ai-alt-text-generator-banner.webp)' ); ?>">
 				<div class="beplus-alt-settings__title-group">
 					<h1 class="beplus-alt-settings__title"><?php esc_html_e( 'Alt Text Settings', 'beplus-ai-image-alt-text-generator' ); ?></h1>
 					<p class="beplus-alt-settings__subtitle">

@@ -9,6 +9,7 @@
 namespace BeplusAiImageAltTextGenerator\REST;
 
 use BeplusAiImageAltTextGenerator\Batch\BatchProcessor;
+use BeplusAiImageAltTextGenerator\Batch\RateLimiter;
 use BeplusAiImageAltTextGenerator\Storage\BackupManager;
 use BeplusAiImageAltTextGenerator\Storage\MetaWriter;
 
@@ -127,13 +128,35 @@ class BatchController extends \WP_REST_Controller {
 		$settings    = beplus_ai_image_alt_text_generator_get_settings();
 		$throttle_ms = (int) ( $settings['throttle_ms'] ?? 300 );
 
+		// Keep each request inside typical max_execution_time values. When the
+		// budget is spent the untouched IDs go back to the browser unchanged;
+		// at least one image is always processed so the queue cannot stall.
+		$budget     = (float) $request->get_param( 'time_budget' );
+		$budget     = $budget > 0 ? min( 45.0, $budget ) : 15.0;
+		$started_at = microtime( true );
+
+		$results   = array();
+		$remaining = array();
+
 		// Generation always persists; there is no dry-run mode.
-		$results = BatchProcessor::process_batch( $attachment_ids, $settings, true, $throttle_ms );
+		foreach ( $attachment_ids as $attachment_id ) {
+			if ( ! empty( $results ) && ( microtime( true ) - $started_at ) >= $budget ) {
+				$remaining[] = $attachment_id;
+				continue;
+			}
+
+			$results[] = BatchProcessor::process_single( $attachment_id, $settings, true );
+
+			if ( $throttle_ms > 0 ) {
+				RateLimiter::throttle( $throttle_ms );
+			}
+		}
 
 		return rest_ensure_response(
 			array(
-				'success' => true,
-				'results' => $results,
+				'success'   => true,
+				'results'   => $results,
+				'remaining' => $remaining,
 			)
 		);
 	}

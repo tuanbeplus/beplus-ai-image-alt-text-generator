@@ -120,12 +120,12 @@ The settings page renders **one tab panel per request** (server-side), with stan
 | --- | --- |
 | `src/Core/` | bootstrap, container, abstract module, hook constants, asset loader |
 | `src/Providers/` | provider contract, base HTTP/cleanup logic, registry, Gemini/OpenAI/Anthropic, OpenAI-compatible base + Command Code + Custom |
-| `src/Engine/` | image encoding, context enrichment, prompt building, rule validation, scanning |
-| `src/Batch/` | batch orchestration, throttle/backoff |
-| `src/Storage/` | alt text writes, backup/rollback |
+| `src/Engine/` | image encoding, context enrichment, prompt building, rule validation, scanning, URL→attachment resolution (`AttachmentResolver`), layered content discovery (`ContentDiscovery`) |
+| `src/Batch/` | per-image processing (`BatchProcessor`), throttle/backoff (`RateLimiter`) |
+| `src/Storage/` | alt text writes/deletes, backup/rollback |
 | `src/Settings/` | option registration, sanitization, page shell, tabs |
 | `src/Admin/` | menu, bulk generator UI, media library, product metabox |
-| `src/REST/` | scan, batch, backups, test-connection, models |
+| `src/REST/` | scan + discovery, batch, backups, test-connection, models, logs |
 | `admin/js/src/` | `admin-settings.js`, `bulk-generator.js` |
 | `admin/scss/` | `admin.scss` |
 | `includes/` | helper functions (`common.php`) and plugin action links (`hooks.php`) |
@@ -134,10 +134,13 @@ The settings page renders **one tab panel per request** (server-side), with stan
 
 `bulk-generator.js`
 
-- Scope toggle: reveals the Advanced panel only for the `advanced` scope.
+- Scope toggle: reveals the Advanced panel only for the `advanced` scope; `frontend` locks the rendered-HTML checkbox on.
 - Scanner request (`/scan`), stats + full table rendering (HTML-escaped, `#` column, row checkboxes).
-- Selection helpers: select-all, “Generate Selected”, “Generate All”, per-row **Generate**.
-- Chunked `batch/generate` loop with progress, ETA, Stop, per-row status updates.
+- Discovery loop (`/scan/discover`): runs `discover` then optional `crawl`, appends new rows via `/scan/rows`, dedupes by ID, resumes from the saved cursor after a reload, and can be stopped mid-run.
+- Clear-alt button (non-production only) via `/scan/clear-alt`.
+- Selection helpers: select-all, “Generate Selected”, “Generate All”, per-row **Generate**, and “Continue generation” for IDs still unsaved after a reload.
+- Chunked `batch/generate` loop: 25-ID chunks, `time_budget: 15` per request, progress, ETA, Stop, per-row status updates. IDs the server did not reach (`remaining`) go back to the front of the in-page queue.
+- Scan-state persistence (`/scan/state`) so a reload rebuilds the table and offers “Continue generation” instead of a re-scan.
 - Quick-generate handlers for the media column and product metabox (always request a snapshot).
 
 `admin-settings.js`

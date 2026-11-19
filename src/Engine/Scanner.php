@@ -17,7 +17,7 @@ class Scanner {
 	/**
 	 * Supported scope identifiers.
 	 */
-	public const SCOPES = array( 'all_linked', 'wc_products', 'product_cats', 'pages', 'all_media', 'advanced' );
+	public const SCOPES = array( 'all_linked', 'wc_products', 'product_cats', 'pages', 'all_media', 'advanced', 'frontend' );
 
 	/**
 	 * Scan a scope once and return both statistics and the target attachment IDs.
@@ -156,7 +156,7 @@ class Scanner {
 
 		// 1. Products images.
 		if ( in_array( $scope, array( 'all_linked', 'wc_products' ), true ) ) {
-			$attachment_ids = array_merge( $attachment_ids, self::ids_from_featured_images( array( 'product' ) ) );
+			$attachment_ids = array_merge( $attachment_ids, self::ids_from_featured_images( self::with_product_variations( array( 'product' ) ) ) );
 			$attachment_ids = array_merge( $attachment_ids, self::ids_from_galleries() );
 			$attachment_ids = array_merge( $attachment_ids, self::ids_from_parent_posts( array( 'product' ) ) );
 		}
@@ -178,7 +178,7 @@ class Scanner {
 			$taxonomies = self::sanitize_list( $args['taxonomies'] ?? array() );
 
 			if ( $post_types ) {
-				$attachment_ids = array_merge( $attachment_ids, self::ids_from_featured_images( $post_types ) );
+				$attachment_ids = array_merge( $attachment_ids, self::ids_from_featured_images( self::with_product_variations( $post_types ) ) );
 				$attachment_ids = array_merge( $attachment_ids, self::ids_from_parent_posts( $post_types ) );
 				if ( in_array( 'product', $post_types, true ) ) {
 					$attachment_ids = array_merge( $attachment_ids, self::ids_from_galleries() );
@@ -190,7 +190,20 @@ class Scanner {
 			}
 		}
 
-		// 5. All Media library images.
+		// 5. Front end: every public type, plus variation images when products exist.
+		//    Content, builder meta and rendered HTML are added by ContentDiscovery.
+		if ( 'frontend' === $scope ) {
+			$post_types = array_keys( self::get_scannable_post_types() );
+			$taxonomies = array_keys( self::get_scannable_taxonomies() );
+			$attachment_ids = array_merge( $attachment_ids, self::ids_from_featured_images( self::with_product_variations( $post_types ) ) );
+			$attachment_ids = array_merge( $attachment_ids, self::ids_from_parent_posts( $post_types ) );
+			if ( in_array( 'product', $post_types, true ) ) {
+				$attachment_ids = array_merge( $attachment_ids, self::ids_from_galleries() );
+			}
+			$attachment_ids = array_merge( $attachment_ids, self::ids_from_term_thumbnails( $taxonomies ) );
+		}
+
+		// 6. All Media library images.
 		if ( 'all_media' === $scope ) {
 			$all_images     = $wpdb->get_col(
 				"SELECT ID FROM {$wpdb->posts}
@@ -342,6 +355,21 @@ class Scanner {
 		);
 
 		return array_map( 'intval', $ids );
+	}
+
+	/**
+	 * Include variation thumbnails when products are in scope.
+	 *
+	 * @param array<int, string> $post_types Post type names.
+	 * @return array<int, string>
+	 */
+	private static function with_product_variations( array $post_types ): array {
+		$post_types = self::sanitize_list( $post_types );
+		if ( in_array( 'product', $post_types, true ) && post_type_exists( 'product_variation' ) ) {
+			$post_types[] = 'product_variation';
+		}
+
+		return array_values( array_unique( $post_types ) );
 	}
 
 	/**

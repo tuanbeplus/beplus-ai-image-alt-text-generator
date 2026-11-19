@@ -49,4 +49,30 @@ class MetaWriter {
 	public static function get_alt_text( int $attachment_id ): string {
 		return (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
 	}
+
+	/**
+	 * Delete alt text for many attachments. Does not touch post content.
+	 *
+	 * @param array<int, int> $attachment_ids Attachment IDs.
+	 * @return int How many rows were deleted.
+	 */
+	public static function delete_alt_text_bulk( array $attachment_ids ): int {
+		$deleted = 0;
+
+		foreach ( array_chunk( array_map( 'intval', $attachment_ids ), 200 ) as $chunk ) {
+			foreach ( $chunk as $attachment_id ) {
+				if ( $attachment_id <= 0 ) {
+					continue;
+				}
+
+				if ( delete_post_meta( $attachment_id, '_wp_attachment_image_alt' ) ) {
+					++$deleted;
+				}
+
+				clean_post_cache( $attachment_id );
+			}
+		}
+
+		return $deleted;
+	}
 }

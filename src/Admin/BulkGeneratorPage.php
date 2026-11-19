@@ -43,9 +43,10 @@ class BulkGeneratorPage extends AbstractModule {
 
 		$post_types = Scanner::get_scannable_post_types();
 		$taxonomies = Scanner::get_scannable_taxonomies();
+		$can_clear  = function_exists( 'wp_get_environment_type' ) && 'production' !== wp_get_environment_type();
 		?>
 		<div class="wrap beplus-alt-text-wrap">
-			<div class="beplus-alt-header">
+			<div class="beplus-alt-header" style="<?php echo esc_attr( '--beplus-header-banner: url(' . $this->plugin_url . 'admin/imgs/beplus-ai-alt-text-generator-banner.webp)' ); ?>">
 				<div class="beplus-alt-header__content">
 					<h1 class="beplus-alt-header__title"><?php esc_html_e( 'Bulk Image Alt Text Generator', 'beplus-ai-image-alt-text-generator' ); ?></h1>
 					<p class="beplus-alt-header__subtitle">
@@ -61,8 +62,9 @@ class BulkGeneratorPage extends AbstractModule {
 						<strong><?php esc_html_e( 'AI Vision Provider is not configured yet.', 'beplus-ai-image-alt-text-generator' ); ?></strong>
 						<?php
 						printf(
-							/* translators: %s: Settings link */
-							wp_kses_post( __( 'Please navigate to <a href="%s">Settings &amp; Rules &rarr; API Providers</a> to add your Google Gemini, OpenAI, or Claude API key.', 'beplus-ai-image-alt-text-generator' ) ),
+							/* translators: 1: provider name, 2: Settings link */
+							wp_kses_post( __( 'The selected provider <strong>%1$s</strong> is missing its API key. Add it in <a href="%2$s">Settings &amp; Rules &rarr; API Providers</a>.', 'beplus-ai-image-alt-text-generator' ) ),
+							esc_html( $provider ? $provider->get_name() : (string) $settings['active_provider'] ),
 							esc_url( admin_url( 'admin.php?page=beplus-ai-image-alt-text-generator-settings&tab=providers' ) )
 						);
 						?>
@@ -110,6 +112,9 @@ class BulkGeneratorPage extends AbstractModule {
 							<option value="advanced" <?php selected( $settings['default_scope'], 'advanced' ); ?>>
 								<?php esc_html_e( 'Advanced Settings (Choose post types & taxonomies)', 'beplus-ai-image-alt-text-generator' ); ?>
 							</option>
+							<option value="frontend" <?php selected( $settings['default_scope'], 'frontend' ); ?>>
+								<?php esc_html_e( 'Front end (content, builders, rendered HTML)', 'beplus-ai-image-alt-text-generator' ); ?>
+							</option>
 						</select>
 					</div>
 
@@ -127,6 +132,27 @@ class BulkGeneratorPage extends AbstractModule {
 						</button>
 					</div>
 				</div>
+
+				<div class="beplus-scan-options">
+					<div class="beplus-scan-option">
+						<label class="beplus-checkbox-label" for="scan_rendered">
+							<input type="checkbox" id="scan_rendered" value="1">
+							<span><?php esc_html_e( 'Also read rendered page HTML', 'beplus-ai-image-alt-text-generator' ); ?></span>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'The scan already reads post content, builder data and custom image fields, on any host. Rendered HTML is the extra pass for markup that exists only after the page is built. This server requests each public URL. If the host blocks that, the database results are kept and a warning is shown. Site icon, custom logo and the WooCommerce placeholder are skipped.', 'beplus-ai-image-alt-text-generator' ); ?>
+						</p>
+					</div>
+					<?php if ( $can_clear ) : ?>
+						<div class="beplus-scan-options__tools">
+							<button type="button" class="button" id="btn-clear-alt">
+								<?php esc_html_e( 'Clear alt text in this scope', 'beplus-ai-image-alt-text-generator' ); ?>
+							</button>
+							<span class="description"><?php esc_html_e( 'Local and staging only. Creates a snapshot, then deletes attachment alt text. Page content is not edited.', 'beplus-ai-image-alt-text-generator' ); ?></span>
+						</div>
+					<?php endif; ?>
+				</div>
+				<div class="beplus-discovery-status" id="scan-discovery-status" style="display:none;"></div>
 
 				<!-- Advanced area: shown only for the "Advanced Settings" scope -->
 				<div class="beplus-advanced-panel" id="advanced-panel" style="display:none;">
@@ -188,6 +214,10 @@ class BulkGeneratorPage extends AbstractModule {
 							<span class="dashicons dashicons-controls-play"></span>
 							<?php esc_html_e( 'Generate Selected', 'beplus-ai-image-alt-text-generator' ); ?>
 							<span class="beplus-count-badge" id="selected-count">0</span>
+						</button>
+						<button type="button" class="button" id="btn-generate-resume" style="display:none;">
+							<span class="dashicons dashicons-update"></span>
+							<span id="resume-label"><?php esc_html_e( 'Continue generation', 'beplus-ai-image-alt-text-generator' ); ?></span>
 						</button>
 						<button type="button" class="button button-primary" id="btn-generate-all">
 							<span class="dashicons dashicons-database-add"></span>

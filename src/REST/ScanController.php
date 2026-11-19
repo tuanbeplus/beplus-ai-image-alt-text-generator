@@ -8,8 +8,11 @@
 
 namespace BeplusAiImageAltTextGenerator\REST;
 
+use BeplusAiImageAltTextGenerator\Engine\ContentDiscovery;
 use BeplusAiImageAltTextGenerator\Engine\ContextEnricher;
 use BeplusAiImageAltTextGenerator\Engine\Scanner;
+use BeplusAiImageAltTextGenerator\Storage\BackupManager;
+use BeplusAiImageAltTextGenerator\Storage\MetaWriter;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -38,6 +41,30 @@ class ScanController extends \WP_REST_Controller {
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'scan_media' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/discover',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'discover' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/clear-alt',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'clear_alt' ),
 					'permission_callback' => array( $this, 'permissions_check' ),
 				),
 			)
@@ -118,6 +145,115 @@ class ScanController extends \WP_REST_Controller {
 				'has_alt'        => $stats['has_alt'],
 				'attachment_ids' => $scan['ids'],
 				'items'          => $items,
+				'discover'       => ContentDiscovery::should_discover( $scope ),
+			)
+		);
+	}
+
+	/**
+	 * One chunk of content, builder-meta, or rendered-HTML discovery.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function discover( \WP_REST_Request $request ): \WP_REST_Response {
+		$scope = sanitize_key( (string) ( $request->get_param( 'scope' ) ?: 'all_linked' ) );
+		if ( ! in_array( $scope, Scanner::SCOPES, true ) ) {
+			$scope = 'all_linked';
+		}
+
+		$phase = sanitize_key( (string) ( $request->get_param( 'phase' ) ?: 'discover' ) );
+		if ( ! in_array( $phase, array( 'discover', 'crawl' ), true ) ) {
+			$phase = 'discover';
+		}
+
+		$cursor = (string) $request->get_param( 'cursor' );
+		if ( ! preg_match( '/^[a-z0-9:]*$/i', $cursor ) ) {
+			$cursor = '';
+		}
+
+		$post_types = $request->get_param( 'post_types' );
+		$taxonomies = $request->get_param( 'taxonomies' );
+		$args       = array(
+			'post_types' => is_array( $post_types ) ? $post_types : array(),
+			'taxonomies' => is_array( $taxonomies ) ? $taxonomies : array(),
+		);
+
+		$step = ContentDiscovery::step(
+			$phase,
+			$cursor,
+			ContentDiscovery::post_types_for_scope( $scope, $args ),
+			ContentDiscovery::taxonomies_for_scope( $scope, $args ),
+			(bool) $request->get_param( 'missing_only' ),
+			2
+		);
+
+		return rest_ensure_response(
+			array(
+				'success'    => true,
+				'phase'      => $phase,
+				'ids'        => $step['ids'],
+				'cursor'     => $step['cursor'],
+				'done'       => $step['done'],
+				'warning'    => $step['warning'],
+				'unresolved' => $step['unresolved'],
+				'label'      => $step['label'],
+			)
+		);
+	}
+
+	/**
+	 * Delete alt text for the current scope. Hidden from production sites.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function clear_alt( \WP_REST_Request $request ) {
+		if ( function_exists( 'wp_get_environment_type' ) && 'production' === wp_get_environment_type() ) {
+			return new \WP_Error(
+				'beplus_alt_clear_blocked',
+				__( 'Clearing alt text is disabled on production sites.', 'beplus-ai-image-alt-text-generator' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$scope      = sanitize_key( (string) ( $request->get_param( 'scope' ) ?: 'all_media' ) );
+		$post_types = $request->get_param( 'post_types' );
+		$taxonomies = $request->get_param( 'taxonomies' );
+		$scan       = Scanner::scan(
+			$scope,
+			false,
+			array(
+				'post_types' => is_array( $post_types ) ? $post_types : array(),
+				'taxonomies' => is_array( $taxonomies ) ? $taxonomies : array(),
+			)
+		);
+		$extra = $request->get_param( 'attachment_ids' );
+		$extra = is_array( $extra ) ? array_map( 'absint', $extra ) : array();
+		$ids   = array_slice(
+			array_values( array_unique( array_merge( $scan['ids'], $extra ) ) ),
+			0,
+			self::MAX_STATE_IDS
+		);
+
+		if ( empty( $ids ) ) {
+			return rest_ensure_response(
+				array(
+					'success' => true,
+					'cleared' => 0,
+				)
+			);
+		}
+
+		$snapshot = BackupManager::create_snapshot( $ids, 'Alt text clear snapshot' );
+		$cleared  = MetaWriter::delete_alt_text_bulk( $ids );
+		delete_user_meta( get_current_user_id(), $this->get_state_key() );
+
+		return rest_ensure_response(
+			array(
+				'success'   => true,
+				'cleared'   => $cleared,
+				'backup_id' => (string) ( $snapshot['backup_id'] ?? '' ),
 			)
 		);
 	}
@@ -211,6 +347,7 @@ class ScanController extends \WP_REST_Controller {
 			),
 			'attachment_ids' => array_slice( $ids, 0, self::MAX_STATE_IDS ),
 			'statuses'       => $clean_statuses,
+			'discovery'      => $this->sanitize_discovery( $request->get_param( 'discovery' ) ),
 		);
 
 		update_user_meta( get_current_user_id(), $this->get_state_key(), $state );
@@ -230,6 +367,37 @@ class ScanController extends \WP_REST_Controller {
 	 */
 	private function get_state_key(): string {
 		return 'beplus_alt_text_scan_state';
+	}
+
+	/**
+	 * Keep only the discovery cursor the UI needs to resume a long scan.
+	 *
+	 * @param mixed $discovery Raw payload.
+	 * @return array<string, mixed>
+	 */
+	private function sanitize_discovery( $discovery ): array {
+		if ( ! is_array( $discovery ) ) {
+			$discovery = array();
+		}
+
+		$phase = sanitize_key( (string) ( $discovery['phase'] ?? '' ) );
+		if ( ! in_array( $phase, array( 'discover', 'crawl', '' ), true ) ) {
+			$phase = '';
+		}
+
+		$cursor = (string) ( $discovery['cursor'] ?? '' );
+		if ( ! preg_match( '/^[a-z0-9:]*$/i', $cursor ) ) {
+			$cursor = '';
+		}
+
+		return array(
+			'active'     => ! empty( $discovery['active'] ),
+			'phase'      => $phase,
+			'cursor'     => $cursor,
+			'rendered'   => ! empty( $discovery['rendered'] ),
+			'unresolved' => absint( $discovery['unresolved'] ?? 0 ),
+			'warning'    => sanitize_text_field( (string) ( $discovery['warning'] ?? '' ) ),
+		);
 	}
 
 	/**

@@ -79,23 +79,16 @@ class ProviderRegistry extends AbstractModule {
 	/**
 	 * Get the currently active provider based on settings.
 	 *
+	 * The selection is honoured even when the provider is not configured: this
+	 * method never substitutes another provider. Callers must check
+	 * `is_configured()` so a missing key surfaces as an error instead of
+	 * silently generating with a different provider.
+	 *
 	 * @return ProviderInterface|null
 	 */
 	public function get_active_provider(): ?ProviderInterface {
 		$active_id = (string) beplus_ai_image_alt_text_generator_get_setting( 'active_provider', GeminiProvider::ID );
-		$provider  = $this->get_provider( $active_id );
 
-		if ( $provider instanceof ProviderInterface && $provider->is_configured() ) {
-			return $provider;
-		}
-
-		// Fallback: Return first configured provider.
-		foreach ( $this->get_providers() as $candidate ) {
-			if ( $candidate->is_configured() ) {
-				return $candidate;
-			}
-		}
-
-		return $provider;
+		return $this->get_provider( $active_id );
 	}
 }

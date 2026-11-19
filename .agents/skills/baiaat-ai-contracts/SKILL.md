@@ -76,6 +76,10 @@ clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`
 - Sort so `gemini-flash-latest` and `gemini-3.8-flash` come first, then recommended
   (Flash) models, then alphabetical.
 - The API also accepts ids with a `models/` prefix; strip it before building URLs.
+- `ProviderRegistry::get_active_provider()` returns the **saved** provider only. Never
+  add a "first configured provider" fallback: a missing key must surface as an error
+  (and as the "Missing API Key" pill / tab warning), not as a quiet downgrade to the
+  bundled Gemini key (D-028).
 
 ## Batch safety
 
@@ -88,6 +92,23 @@ clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`
 - `RateLimiter` handles HTTP 429 / timeout retries with exponential backoff (max 2 retries).
 - `POST /batch/generate` is the endpoint; `/batch/process` remains as an alias.
 - `apply-single` / `apply-bulk` persist manual edits and snapshot first.
+- Generation is browser-only. `POST /batch/generate` accepts `time_budget` seconds
+  (default 15, capped at 45), always processes at least one image, and returns
+  `remaining` for the IDs it did not reach. The browser puts `remaining` back at the
+  front of its 25-ID queue; a response with no `results` marks the chunk failed rather
+  than looping. Do not raise the budget above the cap or process the whole queue in one
+  request — that is what timed out on real hosts.
+- Progress must stay resumable: statuses are persisted in the per-user scan state
+  (`beplus_alt_text_scan_state`) and the page shows **Continue generation** for every ID
+  whose status is not `saved`. Anything that writes alt text (batch, row save, quick
+  generate) must update `state.statuses` so a resume never regenerates saved images.
+- There is no run lock and no CLI command; do not reintroduce `RunLock`, `src/CLI/`,
+  `/cli/*` routes or a `cli_binary` setting (see D-027).
+- Clearing alt (`POST /scan/clear-alt`) snapshots first and deletes only
+  `_wp_attachment_image_alt`; it never edits post content. The button exists only when
+  `wp_get_environment_type() !== 'production'` and the route returns 403 there.
+- Discovery (`Engine\ContentDiscovery`) reads content, builder meta, ACF references, term
+  data and optional rendered HTML. It is read-only: never write alt text into HTML.
 
 ## Failure reporting
 

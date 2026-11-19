@@ -102,6 +102,15 @@ class AssetLoader extends AbstractModule {
 				'logsRefreshed' => __( 'Log refreshed.', 'beplus-ai-image-alt-text-generator' ),
 				'logsCleared'   => __( 'Log cleared.', 'beplus-ai-image-alt-text-generator' ),
 				'confirmClearLogs' => __( 'Delete all log files? This cannot be undone.', 'beplus-ai-image-alt-text-generator' ),
+				'confirmClearAlt' => __( 'Delete alt text for every image in this scan? A snapshot is created first. Page content is not changed.', 'beplus-ai-image-alt-text-generator' ),
+				'confirmClearAltAgain' => __( 'This cannot be undone from the table. Confirm again to clear alt text.', 'beplus-ai-image-alt-text-generator' ),
+				'clearedAlt' => __( 'Alt text cleared.', 'beplus-ai-image-alt-text-generator' ),
+				'discovering' => __( 'Looking for images in content and builders…', 'beplus-ai-image-alt-text-generator' ),
+				'discoveryDone' => __( 'Scan finished.', 'beplus-ai-image-alt-text-generator' ),
+				'stopScan' => __( 'Stop scan', 'beplus-ai-image-alt-text-generator' ),
+				'resumeGeneration' => __( 'Continue generation', 'beplus-ai-image-alt-text-generator' ),
+				'waitForScan' => __( 'Wait for the scan to finish first.', 'beplus-ai-image-alt-text-generator' ),
+				'unresolvedUrls' => __( 'image URLs were not in the media library (theme files, hotlinks, or renamed CDN paths).', 'beplus-ai-image-alt-text-generator' ),
 			),
 		);
 

@@ -181,3 +181,59 @@ Implementation decisions future maintainers should preserve or intentionally sup
 **Why:** The watcher writes unminified assets and source maps into tracked paths.
 
 **Consequence:** Before a release/commit, run the production build and say so in the task log.
+
+## D-023 — Discovery is layered and never rewrites page HTML
+
+**Status:** Active
+**Decision:** A scan starts from attachment meta and then runs `Engine\ContentDiscovery` in bounded sub-phases: post content, builder/URL meta, ACF field references, term descriptions/meta, and optionally rendered HTML. Discovery only maps URLs/IDs to attachments. Page content, builder data and HTML are never modified. Builder-baked empty `alt=""` is reported through the unresolved count, not fixed.
+
+**Why:** A live builder site stores images outside `post_content`; reading only attachment meta misses them. Rewriting page HTML is destructive and builders regenerate it.
+
+**Consequence:** URLs resolve through `Engine\AttachmentResolver` by uploads-relative path (ignoring host, scheme, CDN prefix, `-WxH`, `-scaled`, `-rotated`, extension swaps) with a unique-basename fallback. Theme/plugin/core/gravatar URLs are ignored. Site icon, custom logo and the WooCommerce placeholder are excluded from content/crawl but stay in `all_media`. If the host blocks loopback requests, DB results are kept and a warning is shown.
+
+## D-024 — CLI and browser generation share one run lock
+
+**Status:** Superseded by D-027 (the CLI runner and `RunLock` were removed on 2026-11-19).
+**Decision:** `Batch\RunLock` (transient `beplus_alt_text_run_lock`, 6 h TTL refreshed every 25 images) is the only single-run guard. The detached WP-CLI runner (`CLI\Runner` → `wp beplus-alt generate --lock-owner=cli-<run-id>`), a manual `wp beplus-alt generate` and the browser chunk loop all take it. Every start creates a backup snapshot first.
+
+**Why:** Two runners writing the same attachment is wasteful and races with snapshots. The previous chained WP-Cron queue was removed: on real hosts it stalled when cron was not hit, so a detached process on the same server is the only reliable "keeps going after the tab closes" path.
+
+**Consequence:** Starting a non-shard run fails while any owner holds the lock. `--shard` processes own `shard-<slice>-<pid>` keys that may exist together (they cover disjoint IDs) but never next to a normal run; each shard releases only its own key. `stop`, the shutdown handler and the end of `generate` release the rest. A stale lock is cleared by `Runner::forget()`, the 6 h TTL, or `wp beplus-alt clear` (which is explicit about it). New runners must call `RunLock::acquire()`.
+
+## D-025 — Clearing alt text is a non-production tool
+
+**Status:** Active
+**Decision:** The admin clear button is rendered only when `wp_get_environment_type() !== 'production'`; the REST route returns 403 on production. Clearing snapshots first and deletes only `_wp_attachment_image_alt`.
+
+**Why:** Repeated local/staging generation tests need a clean starting point without touching page content or production data.
+
+**Consequence:** Production sites must use a backup rollback to restore values. Clearing never edits `post_content` or builder data.
+
+## D-026 — Detached CLI is opt-in per server, with no stored credentials
+
+**Status:** Superseded by D-027 (the CLI runner and `cli_binary` setting were removed on 2026-11-19).
+**Decision:** The admin screen can hand a batch to `wp beplus-alt generate` on the same server, but only after `CLI\Runner::detect()` passes. The check covers a PHP CLI binary next to the web PHP binary (`PHP_BINDIR`, never a `*-fpm` binary), a WP-CLI binary (configured `cli_binary`, then `wp` on PATH, then `wp-cli.phar` in/near `ABSPATH`), `exec()` or `proc_open()`, and a writable `uploads/beplus-alt-runs/` (`.htaccess` + `index.php` protected). When any check fails the button is disabled and the reasons are printed with a Settings link; the user runs the same command over SSH. Result cached in the `beplus_alt_cli_environment` transient for 5 minutes and flushed on settings save.
+
+**Why:** Shared hosts differ wildly. Storing SSH keys or DB credentials in the option table is unacceptable, and faking "background" with cron is what failed before.
+
+**Consequence:** The spawn is non-blocking: `( cd ABSPATH && nohup CMD > output 2>&1 < /dev/null ) > /dev/null 2>&1 & echo $!`. A bare `cd && nohup … &` blocked `exec()` until the child exited. The parent PHP ini's `mysqli.default_socket` / `pdo_mysql.default_socket` / `mysql.default_socket` are forwarded with `-d` so Local-style socket hosts can connect. The child rewrites `progress-<id>.json` atomically after every image (with its own `pid`), appends `run-<id>.jsonl`, and stops gracefully when `stop-<id>` exists. Status treats a dead PID as `failed` and prefers the child's PID over the shell `$!`.
+
+## D-027 — Generation runs only in the browser, in time-boxed chunks that can resume
+
+**Status:** Active (replaces D-024 and D-026)
+
+**Decision:** The admin generator tab is the only generation path. `POST /batch/generate` accepts `time_budget` (seconds, default 15, capped at 45), processes images until that budget is spent, always processes at least one image, and returns both `results` and `remaining` (IDs it did not reach). The browser keeps a 25-ID logical chunk, puts `remaining` back at the front of its queue and sends the next request immediately. Progress lives in the per-user scan state (`beplus_alt_text_scan_state`): after a reload the table is rebuilt from `attachment_ids`, and a “Continue generation (N)” button appears for every ID whose status is not `saved`.
+
+**Why:** A single request covering thousands of images dies on `max_execution_time` or on a host/proxy timeout. WP-Cron stalled on real hosts, and a detached WP-CLI runner needed a spawnable binary, `exec()`/`proc_open()` and a writable run directory — requirements a normal shared host often does not meet. Time-boxing keeps every request short and works with nothing but HTTP.
+
+**Consequence:** Throughput is limited by request latency, so a 7,000-image library takes hours and should be started with “Generate All” and left running; closing the tab is safe because the next visit offers “Continue generation”. A zero-progress response (no `results`) marks the chunk failed instead of looping. Timeouts or a closed tab leave already-saved rows marked `saved` and the rest pending, so a resume never regenerates work that was already written. The snapshot is created on the first chunk of a run; there is no cross-process lock, so do not start the same run in two tabs.
+
+## D-028 — The selected provider is never silently substituted
+
+**Status:** Active
+
+**Decision:** `ProviderRegistry::get_active_provider()` returns the provider saved in `active_provider` and nothing else, whether or not it has an API key. Callers check `is_configured()`: the generator page renders that provider's name with “Missing API Key” plus a warning, the Providers tab warns that generation will fail, and `BatchProcessor` returns an error naming the provider instead of generating.
+
+**Why:** The previous “fall back to the first configured provider” behaviour made a misconfigured selection invisible. On a default install Gemini always counts as configured (bundled free key), so selecting Command Code without a key still produced alt text — from Gemini — while the generator page reported Gemini, which looks like the setting was ignored.
+
+**Consequence:** A missing key is a hard error, not a quiet downgrade. The bundled Gemini key keeps a fresh install working because Gemini is the default `active_provider`. Do not reintroduce an automatic fallback; if a fallback is ever wanted it must be explicit in the UI and in the response.
