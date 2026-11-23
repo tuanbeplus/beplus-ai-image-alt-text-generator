@@ -35,15 +35,19 @@ Behaviour claims need evidence: run a bootstrap script or a REST call (see
 
 ## 4. After the task
 
-1. Append an entry to `docs/TASK_LOG.md` using the template in `AGENTS.md` §2.
-2. Add one line to `AGENTS.md` §4 (newest first; drop the oldest summary line).
-3. If the outcome is a durable contract → `docs/DECISIONS.md`.
-4. If new work was discovered → `docs/TODO.md`.
+1. Add one line to `AGENTS.md` §3 (newest first, max 8 lines, drop the oldest).
+   There is no task log — do not create one.
+2. If the outcome is a durable contract → `docs/DECISIONS.md`.
+3. If new work was discovered → `docs/TODO.md`.
 
 ## 5. Do not
 
 - Commit or push unless asked.
-- Run `npm run build` during normal development.
+- Run `npm run build` during normal development, and **never build a zip** unless the user
+  asks explicitly. The project is mid-development (live task + WP.org submission); dev
+  builds are the expected working state. A previous zip is already fine for the live site.
+- Revert or "tidy" SCSS/JS changes you did not make. The user edits styles directly while
+  the watcher runs — leave unfamiliar edits alone and mention them.
 - Hand-edit `admin/js/*.js`, `admin/css/admin.css` or `*.asset.php`.
 - Localize API keys to JS.
 - Reintroduce client-side tab switching in the settings page.

@@ -32,6 +32,7 @@
 		initTestConnection();
 		initPresetToggle();
 		initBackupActions();
+		initBackupViewer();
 		initModelDiscovery();
 		initLogs();
 	} );
@@ -379,6 +380,74 @@
 				$customRows.show();
 			} else {
 				$customRows.hide();
+			}
+		} );
+	}
+
+	/**
+	 * "View file": show a snapshot's JSON contents in a modal.
+	 */
+	function initBackupViewer() {
+		var $modal = $( '#beplus-backup-viewer' );
+
+		if ( ! $modal.length ) {
+			return;
+		}
+
+		function close() {
+			$modal.hide();
+			$( 'body' ).removeClass( 'beplus-modal-open' );
+		}
+
+		$( document ).on( 'click', '.beplus-view-backup-btn', function ( e ) {
+			e.preventDefault();
+
+			var $btn = $( this );
+			var backupId = $btn.data( 'backup-id' );
+
+			$btn.prop( 'disabled', true );
+			$( '#beplus-backup-viewer-file' ).text( backupId );
+			$( '#beplus-backup-viewer-body' ).text( '…' );
+			$modal.show();
+			$( 'body' ).addClass( 'beplus-modal-open' );
+
+			$.ajax( {
+				url: beplusAltText.restUrl + 'backups/read',
+				method: 'POST',
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+				},
+				data: JSON.stringify( { backup_id: backupId } ),
+				contentType: 'application/json; charset=utf-8',
+				dataType: 'json'
+			} )
+				.done( function ( response ) {
+					if ( response && response.success && response.payload ) {
+						$( '#beplus-backup-viewer-file' ).text( response.file || backupId );
+						$( '#beplus-backup-viewer-body' ).text( JSON.stringify( response.payload, null, 2 ) );
+					} else {
+						$( '#beplus-backup-viewer-body' ).text( ( response && response.error ) || beplusAltText.i18n.backupLoadFail );
+					}
+				} )
+				.fail( function () {
+					$( '#beplus-backup-viewer-body' ).text( beplusAltText.i18n.backupLoadFail );
+				} )
+				.always( function () {
+					$btn.prop( 'disabled', false );
+				} );
+		} );
+
+		$modal.on( 'click', '.beplus-backup-viewer__close', close );
+
+		$modal.on( 'click', function ( e ) {
+			if ( e.target === this ) {
+				close();
+			}
+		} );
+
+		$( document ).on( 'keydown', function ( e ) {
+			if ( 'Escape' === e.key && $modal.is( ':visible' ) ) {
+				close();
 			}
 		} );
 	}

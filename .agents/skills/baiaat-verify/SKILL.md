@@ -5,29 +5,42 @@ description: How to prove behaviour in Beplus AI Image Alt Text Generator using 
 
 # Verification
 
-There is no test suite. Verify with real execution.
+There is no PHPUnit suite. `php bin/verify.php` covers the recurring assertions; anything
+specific to your change still needs a real bootstrap script or REST call.
 
-## 1. Bootstrap WordPress (Local by Flywheel)
+## 0. Hard limits
+
+- **Text assertions only.** Render markup in PHP and assert with `strpos`/counts; run
+  `php -l`, ESLint, Stylelint, PHPCS. That is the whole surface.
+- **Never screenshot and never read a file image.** No headless browser, no
+  `--screenshot`, no `read` of a `.png`/`.jpg`/`.webp` from disk. Each image is embedded as
+  base64 and re-sent on every later turn — one 300 KB screenshot costs ~90k tokens forever.
+  The user tests the real UI; say clearly what you did and did not verify.
+- **Only the user's images may be read.** An image the user attaches in the conversation is
+  their input — reading it is allowed and expected. An image the agent would produce itself
+  (screenshot, headless render, generated PNG) is never created and never read.
+
+## 1. Run the harness first
 
 ```bash
-php -r '
-ini_set("mysqli.default_socket", "/Users/macbookpro/Library/Application Support/Local/run/GbQB4tfO_/mysql/mysqld.sock");
-require_once "/Users/macbookpro/Local_Sites/beplus-plugins/app/public/wp-load.php";
-wp_set_current_user(1);
-// assertions
-'
+php bin/verify.php            # settings, media browser, routes, admin renders
+php bin/verify.php --writes   # adds backup create/delete
 ```
 
-Find the socket if the path changed:
+Exit code is non-zero on any failure, so it is the default gate before reporting.
+
+## 2. Bootstrap for one-off assertions
 
 ```bash
-find "$HOME/Library/Application Support/Local/run" -name mysqld.sock
+php -r 'require "bin/wp-bootstrap.php"; /* assertions */'
 ```
 
-A wrong socket produces “Error establishing a database connection” — that is an
-environment problem, not a plugin bug.
+`bin/wp-bootstrap.php` resolves the Local DB socket itself (`BEPLUS_WP_SOCKET`, then the
+first `mysqld.sock` under `~/Library/Application Support/Local/run`), loads WordPress and
+sets user 1. Never hard-code a socket path — a stale path is the usual cause of
+“Error establishing a database connection”, which is an environment problem, not a bug.
 
-## 2. Settings persistence
+## 3. Settings persistence
 
 ```php
 $reg = new \BeplusAiImageAltTextGenerator\Settings\SettingsRegistry(
@@ -40,39 +53,66 @@ $providers = $reg->sanitize_settings( array(
 ) );
 update_option( \BeplusAiImageAltTextGenerator\Settings\SettingsRegistry::OPTION_KEY, $providers );
 
-$general = $reg->sanitize_settings( array( 'default_scope' => 'wc_products', 'batch_size' => '20' ) );
+$general = $reg->sanitize_settings( array( 'images_per_page' => '100', 'batch_size' => '20' ) );
 // assert: $general['gemini_api_key'] === 'KEY_X'
+// assert: $general['images_per_page'] === 100
 ```
 
-## 3. Scanner / stats
+## 4. Media browser / paging
 
 ```php
-$scan = \BeplusAiImageAltTextGenerator\Engine\Scanner::scan( 'all_media', true );
-printf( "targeted=%d missing=%d has=%d ids=%d items=%d\n",
-    $scan['stats']['total_targeted'], $scan['stats']['missing_alt'],
-    $scan['stats']['has_alt'], count( $scan['ids'] ), count( $scan['items'] ) );
+use BeplusAiImageAltTextGenerator\Engine\MediaQuery;
+
+$filters = MediaQuery::filters( array( 'missing_only' => true, 'orderby' => 'date', 'order' => 'desc' ) );
+$page    = MediaQuery::page( $filters, 1, 50, true );
+
+printf( "total=%d pages=%d from=%d to=%d rows=%d\n",
+    $page['total'], $page['total_pages'], $page['from'], $page['to'], count( $page['items'] ) );
+// assert: count($page['items']) <= 50, $page['total_pages'] === ceil($page['total']/50)
+// assert: $page['stats']['total_images'] === total image attachments in the library
 ```
 
-Advanced scope:
+Cost check (must not grow with library size):
 
 ```php
-$scan = \BeplusAiImageAltTextGenerator\Engine\Scanner::scan(
-    'advanced',
-    true,
-    array( 'post_types' => array( 'post', 'page' ), 'taxonomies' => array( 'category' ) )
-);
+global $wpdb;
+$before = $wpdb->num_queries;
+MediaQuery::page( $filters, 1, 500 );
+printf( "queries for 500 rows: %d\n", $wpdb->num_queries - $before );   // expect < 15
 ```
 
-## 4. REST routes registered
+Cursor stability for "Generate All":
+
+```php
+$all = array(); $after = 0;
+do {
+    $batch  = MediaQuery::ids( $filters, $after, 50 );
+    $all    = array_merge( $all, $batch['ids'] );
+    $after  = $batch['after_id'];
+} while ( ! $batch['done'] );
+// assert: count($all) === count(array_unique($all))
+// assert: count($all) === count( MediaQuery::sweep_ids( $filters ) )
+```
+
+Search must match product names, file names and attachment titles:
+
+```php
+$milan = MediaQuery::page( MediaQuery::filters( array( 'search' => 'milan' ) ), 1, 10 );
+// assert: every row's title/filename/product title contains "milan"
+```
+
+## 5. REST routes registered
 
 ```php
 $routes = array_keys( rest_get_server()->get_routes() );
 $ours   = array_filter( $routes, fn( $r ) => 0 === strpos( $r, '/beplus-ai-image-alt-text-generator' ) );
-// expect: scan, batch/generate, batch/process (alias), batch/apply-single,
-//         batch/apply-bulk, backups/rollback, backups/delete, test-connection, models
+// expect: media/query, media/ids, media/snapshot, media/clear-alt,
+//         batch/generate, batch/process (alias), batch/apply-single,
+//         batch/apply-bulk, backups/rollback, backups/delete, test-connection, models,
+//         logs, logs/clear
 ```
 
-## 5. Models endpoint
+## 6. Models endpoint
 
 ```php
 $c   = new \BeplusAiImageAltTextGenerator\REST\ModelController();
@@ -82,22 +122,24 @@ $data = $c->get_available_models( $req )->get_data();
 // expect ok=true, count>0, first id 'gemini-flash-latest'
 ```
 
-## 6. Settings page render
+## 7. Settings page render
 
 ```php
 require_once ABSPATH . 'wp-admin/includes/template.php';
 $reg = new \BeplusAiImageAltTextGenerator\Settings\SettingsRegistry(
     beplus_ai_image_alt_text_generator_container()
 );
-foreach ( array( 'general', 'providers', 'rules', 'backups', 'docs' ) as $tab ) {
+foreach ( array( 'general', 'providers', 'rules', 'backups', 'logs', 'docs' ) as $tab ) {
     $_GET['tab'] = $tab;
     ob_start(); $reg->render_settings_page(); $html = ob_get_clean();
-    // assert substr_count( $html, 'beplus-nav-tabs' ) === 1
-    // assert settings tabs contain exactly one <form>
+    printf( "%s: tabs=%d forms=%d\n", $tab,
+        substr_count( $html, 'beplus-alt-settings__tab' ),
+        substr_count( $html, '<form' ) );
 }
+// assert: 'general' has images_per_page + orderby + order fields and no default_scope / max_scan_images
 ```
 
-## 7. Backups
+## 8. Backups
 
 ```php
 use BeplusAiImageAltTextGenerator\Storage\BackupManager;
@@ -106,7 +148,7 @@ BackupManager::restore_backup( $c['backup_id'] );
 BackupManager::delete_backup( $c['backup_id'] );
 ```
 
-## 8. Real API call
+## 9. Real API call
 
 Never fabricate provider results. If you have no API key, say so. A live check is:
 
@@ -116,7 +158,24 @@ $registry = beplus_ai_image_alt_text_generator_container()
 echo wp_json_encode( $registry->get_active_provider()->test_connection() );
 ```
 
+## 10. UI changes: assert the markup, never look at it
+
+There is no screenshot step. Render the page in PHP and assert on the string:
+
+```php
+$page = beplus_ai_image_alt_text_generator_container()->get( \BeplusAiImageAltTextGenerator\Admin\BulkGeneratorPage::class );
+ob_start(); $page->render(); $html = ob_get_clean();
+
+// presence of the ids the JS binds to
+// ordering that CSS alone cannot express
+// one occurrence per column header
+```
+
+`bin/verify.php` already covers the generator page, every settings tab and the backup
+viewer this way. Add a check there instead of taking a picture.
+
 ## Reporting
 
 State exactly what you ran and what it returned. If a tool or key is unavailable,
-say that plainly. Do not claim to have seen an image.
+say that plainly. Never claim to have seen a rendered page or an image — the user tests
+the UI.

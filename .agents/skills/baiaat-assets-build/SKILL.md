@@ -19,7 +19,7 @@ Never hand-edit the compiled files.
 
 ```bash
 npm run dev        # watch, development mode (unminified + .map) — keep running
-npm run build      # production, minified — only when the user asks
+npm run build      # production, minified — ONLY on explicit request (never "to be safe")
 npm run lint:js
 npm run lint:scss
 npm run lint:js:fix
@@ -52,5 +52,6 @@ Never add API keys or other secrets.
 ## Release note
 
 The watcher writes unminified assets with source maps into tracked paths. Before a
-release or commit run `npm run build` and state that compiled assets are production
+release or commit — and only on explicit request — run `npm run build` and state that
+compiled assets are production
 output in the task log.

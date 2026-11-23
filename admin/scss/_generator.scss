@@ -1,0 +1,1014 @@
+// Shared design tokens and mixins.
+@use "tokens" as *;
+
+.beplus-alt-text-wrap {
+	max-width: 1200px;
+	margin: 20px 20px 40px 2px;
+	color: $beplus-dark;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+
+	* {
+		box-sizing: border-box;
+	}
+
+	// Header Banner.
+	.beplus-alt-header {
+		@include beplus-header-banner;
+
+		min-height: 200px;
+		padding: 42px 36px;
+		margin-bottom: 24px;
+		border-radius: $beplus-radius;
+
+		@media (width <= 900px) {
+			min-height: 0;
+			padding: 28px 24px;
+		}
+
+		&__title {
+			margin: 0;
+			padding: 0;
+			color: #fff;
+			font-size: 26px;
+			font-weight: 700;
+			line-height: 1.2;
+		}
+
+		&__subtitle {
+			margin: 8px 0 0;
+			color: rgb(255 255 255 / 90%);
+			font-size: 14px;
+		}
+
+		&__badge {
+			display: inline-block;
+			margin-top: 14px;
+			padding: 4px 12px;
+			border-radius: 999px;
+			background: rgb(255 255 255 / 20%);
+			color: #fff;
+			font-size: 12px;
+			font-weight: 600;
+			letter-spacing: 0.05em;
+		}
+	}
+
+	// Cards.
+	.beplus-alt-card {
+		padding: 24px 28px;
+		margin-bottom: 24px;
+		border: 1px solid $beplus-border;
+		border-radius: $beplus-radius;
+		background: $beplus-bg-card;
+		box-shadow: $beplus-shadow;
+
+		.beplus-card-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 18px;
+
+			h2 {
+				margin: 0;
+				font-size: 18px;
+				font-weight: 600;
+				color: $beplus-dark;
+			}
+		}
+	}
+
+	// Provider status pill.
+	.beplus-provider-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 4px 12px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 600;
+
+		&.is-ready {
+			background: #d1fae5;
+			color: #065f46;
+		}
+
+		&.is-missing {
+			background: #fee2e2;
+			color: #991b1b;
+		}
+	}
+
+	// Filter & Action Bar.
+	.beplus-filter-bar {
+		display: grid;
+		grid-template-columns: minmax(280px, 2fr) minmax(200px, 1fr) auto;
+		align-items: end;
+		gap: 18px;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+
+		&.beplus-media-toolbar {
+			grid-template-columns: minmax(240px, 1.6fr) minmax(190px, auto) minmax(190px, 1fr) minmax(130px, 0.7fr) auto;
+			margin-bottom: 24px;
+
+			@media (width <= 1200px) {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+
+				.beplus-filter-field--action {
+					justify-content: flex-start;
+				}
+			}
+
+			@media (width <= 700px) {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		.beplus-input {
+			width: 100%;
+			min-height: 40px;
+			margin: 0;
+		}
+
+		.beplus-filter-field {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+
+			label {
+				font-size: 12px;
+				font-weight: 600;
+				color: $beplus-muted;
+				text-transform: uppercase;
+				letter-spacing: 0.03em;
+			}
+
+			.beplus-select {
+				width: 100%;
+				min-height: 40px;
+				margin: 0;
+			}
+
+			&--checkbox {
+				justify-content: flex-end;
+			}
+
+			&--action {
+				justify-content: flex-end;
+			}
+		}
+
+		.beplus-filter-field .beplus-checkbox-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-height: 40px;
+			font-size: 13px;
+			font-weight: 400;
+			text-transform: none;
+			letter-spacing: 0;
+			color: $beplus-dark;
+			cursor: pointer;
+		}
+
+		@media (width <= 900px) {
+			grid-template-columns: 1fr;
+
+			.beplus-filter-field--checkbox,
+			.beplus-filter-field--action {
+				justify-content: flex-start;
+			}
+
+		}
+	}
+
+	// Review Table.
+	.beplus-table-responsive {
+		overflow-x: auto;
+		margin-top: 16px;
+
+		// Reserve room so a reload / page change does not make the layout jump
+		// while the skeleton is shorter than the incoming page. No transition:
+		// animating the height is the jump.
+		min-height: 420px;
+
+		table {
+			width: 100%;
+			border-collapse: collapse;
+
+			th {
+				font-weight: 600;
+				padding: 12px 10px;
+			}
+
+			td {
+				padding: 12px 10px;
+			}
+
+			.check-column {
+				width: 32px;
+				padding: 12px 0 12px 10px;
+				text-align: center;
+			}
+
+			.beplus-row-check {
+				margin: 22px 0;
+			}
+
+			.beplus-col-no {
+				width: 48px;
+				color: $beplus-muted;
+				font-variant-numeric: tabular-nums;
+				text-align: center;
+			}
+
+			.beplus-col-thumb {
+				width: 74px;
+			}
+
+			.beplus-col-current {
+				width: 22%;
+			}
+
+			.beplus-col-gen {
+				position: relative;
+				width: 26%;
+
+				&.is-loading {
+					.beplus-gen-alt {
+						opacity: 0.35;
+					}
+
+					&::after {
+						content: "";
+						position: absolute;
+						top: 50%;
+						left: 50%;
+						width: 18px;
+						height: 18px;
+						margin: -9px 0 0 -9px;
+						border: 2px solid $beplus-border;
+						border-top-color: $beplus-primary;
+						border-radius: 50%;
+						animation: beplus-spin 0.7s linear infinite;
+					}
+				}
+			}
+
+			.beplus-gen-alt {
+				width: 100%;
+				min-height: 58px;
+				padding: 6px 8px;
+				border: 1px solid #cbd5e1;
+				border-radius: 4px;
+				font-size: 12px;
+				line-height: 1.45;
+				resize: vertical;
+				background: #fff;
+				color: $beplus-dark;
+
+				&:disabled {
+					background: #f8fafc;
+					color: $beplus-muted;
+					cursor: not-allowed;
+				}
+
+				&:focus {
+					border-color: $beplus-primary;
+					box-shadow: 0 0 0 2px rgb(0 124 186 / 20%);
+					outline: none;
+				}
+			}
+
+			.beplus-col-status {
+				width: 110px;
+			}
+
+			.beplus-col-action {
+				width: 120px;
+				text-align: right;
+
+				.button {
+					width: 100%;
+					justify-content: center;
+					padding: 4px 8px;
+    				font-size: 12px;
+				}
+			}
+
+			.beplus-table-thumb {
+				width: 50px;
+				height: 50px;
+				object-fit: cover;
+				border-radius: 4px;
+				border: 1px solid $beplus-border;
+				background: #f1f5f9;
+
+				&--empty {
+					display: inline-block;
+				}
+			}
+
+			.beplus-row-title {
+				display: block;
+				font-size: 13px;
+				color: $beplus-dark;
+				word-break: break-word;
+			}
+
+			.beplus-row-meta {
+				font-size: 11px;
+				color: $beplus-muted;
+			}
+
+			.beplus-row-error {
+				display: block;
+				margin-top: 4px;
+				font-size: 11px;
+				line-height: 1.4;
+				color: $beplus-danger;
+				word-break: break-word;
+			}
+
+			.beplus-current-alt {
+				display: block;
+				font-size: 12px;
+				line-height: 1.45;
+				color: $beplus-muted;
+				word-break: break-word;
+			}
+
+			.beplus-empty-row {
+				padding: 28px 10px;
+				text-align: center;
+				color: $beplus-muted;
+			}
+
+			tbody tr.is-running {
+				background: #eff6ff;
+			}
+
+			tbody tr.is-generated {
+				background: #f0fdf4;
+			}
+		}
+	}
+
+	// Pagination footer.
+	.beplus-pagination {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 18px;
+		margin-top: 16px;
+		padding-top: 16px;
+		border-top: 1px solid $beplus-border;
+
+		&__summary {
+			font-size: 13px;
+			color: $beplus-muted;
+
+			&.is-warning {
+				color: $beplus-warning;
+				cursor: help;
+			}
+		}
+
+		&__nav {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.beplus-page-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 34px;
+			height: 32px;
+			padding: 0 10px;
+			font-size: 12.5px;
+			line-height: 1;
+			text-align: center;
+
+			&.is-current {
+				background: $beplus-primary;
+				border-color: $beplus-primary;
+				color: #fff;
+				font-weight: 600;
+			}
+
+			&:disabled {
+				opacity: 0.45;
+			}
+		}
+
+		.beplus-page-gap {
+			padding: 0 4px;
+			color: $beplus-muted;
+		}
+
+		.beplus-page-jump {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			margin-left: 8px;
+			font-size: 12.5px;
+			color: $beplus-muted;
+
+			input {
+				width: 68px;
+				height: 32px;
+				min-height: 32px;
+				margin: 0;
+			}
+		}
+
+		@media (width <= 700px) {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+	}
+
+	// Loading placeholders.
+	.beplus-skeleton {
+		display: block;
+		height: 12px;
+		border-radius: 4px;
+		background: linear-gradient(90deg, #eef0f3 25%, #f6f7f9 50%, #eef0f3 75%);
+		background-size: 200% 100%;
+		animation: beplus-skeleton-shimmer 1.2s ease-in-out infinite;
+
+		&--thumb {
+			width: 44px;
+			height: 36px;
+		}
+	}
+
+	.beplus-skeleton-row td,
+	.beplus-skeleton-row th {
+		padding: 12px 10px;
+	}
+
+	// A skeleton row must be as tall as a real row (thumbnail + 2-row textarea
+	// + badge), otherwise the first load visibly grows when data arrives.
+	.beplus-skeleton-row {
+		height: 85px;
+	}
+
+	@keyframes beplus-skeleton-shimmer {
+		0% {
+			background-position: 200% 0;
+		}
+
+		100% {
+			background-position: -200% 0;
+		}
+	}
+
+	// Selection / action badges.
+	.beplus-table-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 18px;
+		margin-bottom: 20px;
+
+		&__buttons {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+		}
+
+		&__tool {
+			display: inline-flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			gap: 8px;
+			font-size: 12px;
+
+			.button-link {
+				font-size: 12.5px;
+				text-decoration: underline;
+				cursor: pointer;
+			}
+		}
+
+		&__hint {
+			color: $beplus-muted;
+		}
+
+		.button {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.beplus-count-badge {
+			display: inline-block;
+			min-width: 20px;
+			padding: 0 6px;
+			border-radius: 999px;
+			background: rgb(0 0 0 / 8%);
+			font-size: 11px;
+			font-weight: 600;
+			line-height: 18px;
+			text-align: center;
+		}
+	}
+
+	// Button icons: keep the glyph and label on the same baseline. `:not(input)`
+	// keeps `submit_button()` inputs (which cannot be flex containers) untouched.
+	.button:not(input) {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+
+		.beplus-icon {
+			width: 16px;
+			height: 16px;
+		}
+
+		&.button-small {
+			gap: 4px;
+
+			.beplus-icon {
+				width: 14px;
+				height: 14px;
+			}
+		}
+	}
+
+	// Live run monitor.
+	.beplus-progress-wrapper {
+		margin-bottom: 18px;
+		padding: 16px 18px;
+		border: 1px solid $beplus-border;
+		border-radius: $beplus-radius;
+		background: linear-gradient(180deg, #fbfdff, #f6f9fc);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+
+		.beplus-progress-head {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: flex-end;
+			justify-content: space-between;
+			gap: 12px 20px;
+			margin-bottom: 12px;
+		}
+
+		.beplus-progress-headline {
+			display: flex;
+			align-items: baseline;
+			gap: 10px;
+		}
+
+		.beplus-progress-percent {
+			font-size: 26px;
+			font-weight: 700;
+			line-height: 1;
+			color: $beplus-primary;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.beplus-progress-counts {
+			font-size: 13px;
+			font-weight: 600;
+			color: $beplus-muted;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.beplus-progress-stats {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+		}
+
+		.beplus-progress-stat {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			min-width: 84px;
+			padding: 6px 10px;
+			border: 1px solid $beplus-border;
+			border-radius: 8px;
+			background: #fff;
+
+			&__label {
+				font-size: 10px;
+				font-weight: 600;
+				letter-spacing: 0.04em;
+				text-transform: uppercase;
+				color: $beplus-muted;
+			}
+
+			&__value {
+				font-size: 14px;
+				font-weight: 600;
+				color: $beplus-dark;
+				font-variant-numeric: tabular-nums;
+			}
+
+			&.is-succeeded.is-active {
+				border-color: rgb(16 185 129 / 45%);
+				background: #f0fdf4;
+
+				.beplus-progress-stat__value {
+					color: #047857;
+				}
+			}
+
+			&.is-errors.is-active {
+				border-color: rgb(239 68 68 / 45%);
+				background: #fef2f2;
+
+				.beplus-progress-stat__value {
+					color: $beplus-danger;
+				}
+			}
+		}
+
+		.beplus-progress-bar {
+			position: relative;
+			height: 12px;
+			border-radius: 999px;
+			background: #e2e8f0;
+			overflow: hidden;
+
+			.beplus-progress-fill {
+				height: 100%;
+				border-radius: 999px;
+				background: linear-gradient(90deg, $beplus-primary, $beplus-success);
+				transition: width 0.35s ease, background 0.25s ease;
+
+				// Moving sheen so a long single-image request still looks alive.
+				&::after {
+					content: "";
+					position: absolute;
+					inset: 0;
+					background: linear-gradient(
+						90deg,
+						rgb(255 255 255 / 0%) 0%,
+						rgb(255 255 255 / 35%) 50%,
+						rgb(255 255 255 / 0%) 100%
+					);
+					animation: beplus-progress-sheen 1.4s linear infinite;
+				}
+			}
+		}
+
+		// Result-aware bar: orange when partly failed, red when nothing worked.
+		.beplus-progress-bar.is-partial-failed .beplus-progress-fill {
+			background: linear-gradient(90deg, $beplus-warning, $beplus-danger);
+		}
+
+		.beplus-progress-bar.is-all-failed .beplus-progress-fill {
+			background: $beplus-danger;
+		}
+
+		.beplus-progress-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			margin-top: 12px;
+		}
+
+		.beplus-progress-current {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 12.5px;
+			color: $beplus-muted;
+
+			.spinner {
+				margin: 0;
+			}
+		}
+
+		@media (width <= 900px) {
+			.beplus-progress-head {
+				flex-direction: column;
+				align-items: flex-start;
+			}
+
+			.beplus-progress-stat {
+				min-width: 72px;
+			}
+		}
+	}
+
+	@keyframes beplus-progress-sheen {
+		from {
+			transform: translateX(-100%);
+		}
+
+		to {
+			transform: translateX(100%);
+		}
+	}
+
+	.beplus-progress-done {
+		color: $beplus-success;
+
+		&.is-warning {
+			color: #b45309;
+		}
+
+		&.is-error {
+			color: $beplus-danger;
+		}
+	}
+
+	// Error log.
+	.beplus-log-actions {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 12px 0;
+	}
+
+	.beplus-log-output {
+		width: 100%;
+		min-height: 380px;
+		padding: 12px 14px;
+		border: 1px solid #cbd5e1;
+		border-radius: 6px;
+		background: #0f172a;
+		color: #e2e8f0;
+		font-family: Menlo, Consolas, monaco, monospace;
+		font-size: 12px;
+		line-height: 1.6;
+		white-space: pre;
+		overflow: auto;
+		resize: vertical;
+	}
+
+	// Badges.
+	.beplus-badge {
+		margin-top: 8px;
+		display: inline-block;
+		padding: 2px 8px;
+		border-radius: 4px;
+		font-size: 12px;
+		font-weight: 600;
+
+		&-success {
+			background: #d1fae5;
+			color: #065f46;
+		}
+
+		&-danger {
+			background: #fee2e2;
+			color: #991b1b;
+		}
+
+		&-warning {
+			background: #fef3c7;
+			color: #92400e;
+		}
+
+		&-idle {
+			background: #e2e8f0;
+			color: #475569;
+		}
+	}
+
+	.beplus-badge-group {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	// Model discovery & picker.
+	.beplus-model-picker-wrap {
+		max-width: 500px;
+
+		.beplus-model-field-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 6px;
+			gap: 8px;
+
+			.beplus-model-hint {
+				font-size: 13px;
+				color: $beplus-muted;
+				line-height: 1.3;
+
+				.is-success {
+					color: #059669;
+					font-weight: 600;
+				}
+
+				.is-loading {
+					color: $beplus-primary;
+					font-weight: 500;
+				}
+			}
+
+			.beplus-reload-models-btn {
+				flex-shrink: 0;
+				height: 26px;
+				line-height: 24px;
+				padding: 0 8px;
+				font-size: 12px;
+				cursor: pointer;
+				display: inline-flex;
+				align-items: center;
+				gap: 3px;
+
+				.beplus-icon {
+					width: 13px;
+					height: 13px;
+				}
+			}
+		}
+
+		select.beplus-model-select {
+			width: 100%;
+			font-size: 14px;
+			border-radius: 6px;
+		}
+
+		input.beplus-model-manual-input {
+			width: 100%;
+			font-size: 13px;
+			font-family: monospace;
+			border-radius: 6px;
+		}
+
+		.beplus-model-toggle-row {
+			margin-top: 4px;
+			font-size: 12px;
+
+			a {
+				text-decoration: underline;
+				color: $beplus-muted;
+
+				&:hover {
+					color: $beplus-primary;
+				}
+			}
+		}
+	}
+
+	// Documentation & Formula Cards.
+	.beplus-formula-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+		gap: 16px;
+		margin-top: 16px;
+
+		.beplus-formula-card {
+			padding: 16px;
+			border: 1px solid $beplus-border;
+			border-radius: 8px;
+			background: #f8fafc;
+
+			h4 {
+				margin: 0 0 8px;
+				font-size: 14px;
+				color: $beplus-dark;
+			}
+
+			code {
+				display: block;
+				padding: 8px 10px;
+				background: #fff;
+				border: 1px solid #e2e8f0;
+				border-radius: 4px;
+				font-size: 12px;
+				color: $beplus-primary-dark;
+				margin-bottom: 6px;
+			}
+		}
+	}
+
+	.beplus-divider {
+		margin: 24px 0;
+		border: 0;
+		border-top: 1px solid $beplus-border;
+	}
+}
+
+// Floating error notifications, top-right. Errors stay until dismissed.
+.beplus-toast-stack {
+	position: fixed;
+	top: 46px;
+	right: 22px;
+	z-index: 100100; // Above the admin menu and the media modal (160000 is modal).
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: min(380px, calc(100vw - 44px));
+	pointer-events: none;
+}
+
+.beplus-toast {
+	pointer-events: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px 14px;
+	border: 1px solid rgb(239 68 68 / 35%);
+	border-left: 4px solid $beplus-danger;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 8px 24px -6px rgb(15 23 42 / 22%), 0 2px 6px rgb(15 23 42 / 8%);
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.16s ease, transform 0.16s ease;
+
+	// No entry animation: a toast that fails to animate must still be visible.
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+
+	&.is-leaving {
+		opacity: 0;
+		transform: translateX(12px);
+	}
+
+	&__head {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	&__icon {
+		flex: 0 0 auto;
+		width: 18px;
+		height: 18px;
+		margin-top: 1px;
+		border-radius: 50%;
+		background: $beplus-danger;
+		color: #fff;
+		font-size: 12px;
+		font-weight: 700;
+		line-height: 18px;
+		text-align: center;
+	}
+
+	&__title {
+		flex: 1 1 auto;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.4;
+		color: $beplus-dark;
+		word-break: break-word;
+	}
+
+	&__count {
+		flex: 0 0 auto;
+		padding: 0 6px;
+		border-radius: 999px;
+		background: rgb(239 68 68 / 12%);
+		color: $beplus-danger;
+		font-size: 11px;
+		font-weight: 700;
+		line-height: 18px;
+	}
+
+	&__close {
+		flex: 0 0 auto;
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: $beplus-muted;
+		font-size: 18px;
+		line-height: 1;
+		cursor: pointer;
+
+		&:hover,
+		&:focus {
+			background: #f1f5f9;
+			color: $beplus-dark;
+		}
+	}
+
+	&__detail {
+		font-size: 11.5px;
+		line-height: 1.45;
+		color: $beplus-muted;
+		word-break: break-word;
+		max-height: 92px;
+		overflow-y: auto;
+	}
+}
+
+@media (width <= 700px) {
+	.beplus-toast-stack {
+		top: 12px;
+		right: 12px;
+		left: 12px;
+		width: auto;
+	}
+}

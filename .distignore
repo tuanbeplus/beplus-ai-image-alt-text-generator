@@ -21,10 +21,11 @@ webpack.config.js
 .browserslistrc
 BUILD_PLAN.md
 AGENTS.md
-TASK-5-IMAGE-ALT-TEXT-SPEC.md
-Website Maintenance Plan - Phase 4 (SEO & AEO).md
 .opencode
 .agents
+
+# Developer-only verification harness (never shipped).
+bin
 
 # Agent-facing / developer documentation — not part of the distributed plugin.
 docs

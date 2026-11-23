@@ -39,6 +39,18 @@ class BackupController extends \WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/read',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'read_backup' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/delete',
 			array(
 				array(
@@ -70,6 +82,18 @@ class BackupController extends \WP_REST_Controller {
 		$result    = BackupManager::restore_backup( $backup_id );
 
 		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Read a snapshot's contents.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function read_backup( \WP_REST_Request $request ): \WP_REST_Response {
+		$backup_id = sanitize_file_name( (string) $request->get_param( 'backup_id' ) );
+
+		return rest_ensure_response( BackupManager::read_backup( $backup_id ) );
 	}
 
 	/**

@@ -13,7 +13,7 @@ use BeplusAiImageAltTextGenerator\Providers\ProviderRegistry;
 use BeplusAiImageAltTextGenerator\Admin\AdminMenu;
 use BeplusAiImageAltTextGenerator\Admin\BulkGeneratorPage;
 use BeplusAiImageAltTextGenerator\Admin\MediaLibraryIntegration;
-use BeplusAiImageAltTextGenerator\REST\ScanController;
+use BeplusAiImageAltTextGenerator\REST\MediaController;
 use BeplusAiImageAltTextGenerator\REST\BatchController;
 use BeplusAiImageAltTextGenerator\REST\BackupController;
 use BeplusAiImageAltTextGenerator\REST\TestConnectionController;
@@ -62,6 +62,49 @@ class Plugin {
 		add_action( 'rest_api_init', array( $this, 'init_rest_controllers' ) );
 
 		$this->cleanup_legacy_background_queue();
+		$this->migrate_legacy_settings();
+	}
+
+	/**
+	 * Copy the retired scan settings into their replacements, once.
+	 *
+	 * @return void
+	 */
+	private function migrate_legacy_settings(): void {
+		$stored = get_option( SettingsRegistry::OPTION_KEY, array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		$dirty  = false;
+
+		// The vintage preset was removed; fall back to the generic e-commerce one.
+		if ( isset( $stored['prompt_preset'] ) && 'vintage' === $stored['prompt_preset'] ) {
+			$stored['prompt_preset'] = 'ecommerce';
+			$dirty                   = true;
+		}
+
+		if ( ! get_option( 'beplus_alt_text_settings_migrated' ) ) {
+			if ( ! array_key_exists( 'images_per_page', $stored ) && isset( $stored['max_scan_images'] ) ) {
+				$legacy = absint( $stored['max_scan_images'] );
+
+				if ( $legacy > 0 ) {
+					$stored['images_per_page'] = min( 500, $legacy );
+					$dirty                     = true;
+				}
+			}
+
+			// Scope-based scanning is gone; drop the select value so a stale
+			// `default_scope` cannot be rendered anywhere.
+			if ( isset( $stored['default_scope'] ) || isset( $stored['max_scan_images'] ) ) {
+				unset( $stored['default_scope'], $stored['max_scan_images'] );
+				$dirty = true;
+			}
+
+			update_option( 'beplus_alt_text_settings_migrated', 1, false );
+		}
+
+		if ( $dirty ) {
+			update_option( SettingsRegistry::OPTION_KEY, $stored );
+			beplus_ai_image_alt_text_generator_reset_settings_cache();
+		}
 	}
 
 	/**
@@ -158,8 +201,8 @@ class Plugin {
 	 * @return void
 	 */
 	public function init_rest_controllers(): void {
-		$scan_controller = new ScanController();
-		$scan_controller->register_routes();
+		$media_controller = new MediaController();
+		$media_controller->register_routes();
 
 		$batch_controller = new BatchController();
 		$batch_controller->register_routes();

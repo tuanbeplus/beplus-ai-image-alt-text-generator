@@ -50,7 +50,7 @@ class RuleValidator {
 		);
 		$cleaned = preg_replace( $redundant_patterns, '', $cleaned );
 
-		// 2. Check and sanitize prohibited words if preset is vintage or if enabled.
+		// 2. Strip prohibited words. Runs for every preset; never bypassed.
 		$prohibited_list = self::get_prohibited_words( $settings );
 
 		foreach ( $prohibited_list as $word ) {

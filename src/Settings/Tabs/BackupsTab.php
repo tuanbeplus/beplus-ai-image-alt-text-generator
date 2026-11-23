@@ -58,6 +58,9 @@ class BackupsTab {
 							<td><?php echo esc_html( $b['size'] ); ?></td>
 							<td><?php echo esc_html( $b['note'] ?: '—' ); ?></td>
 							<td>
+								<button type="button" class="button button-small beplus-view-backup-btn" data-backup-id="<?php echo esc_attr( $b['id'] ); ?>">
+									<?php esc_html_e( 'View file', 'beplus-ai-image-alt-text-generator' ); ?>
+								</button>
 								<button type="button" class="button button-small button-primary beplus-rollback-btn" data-backup-id="<?php echo esc_attr( $b['id'] ); ?>">
 									<?php esc_html_e( 'Rollback / Restore', 'beplus-ai-image-alt-text-generator' ); ?>
 								</button>
@@ -70,6 +73,17 @@ class BackupsTab {
 				</tbody>
 			</table>
 		<?php endif; ?>
+
+		<div class="beplus-backup-viewer" id="beplus-backup-viewer" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="beplus-backup-viewer-title">
+			<div class="beplus-backup-viewer__panel">
+				<div class="beplus-backup-viewer__head">
+					<h3 id="beplus-backup-viewer-title"><?php esc_html_e( 'Snapshot contents', 'beplus-ai-image-alt-text-generator' ); ?></h3>
+					<button type="button" class="beplus-backup-viewer__close" aria-label="<?php esc_attr_e( 'Close', 'beplus-ai-image-alt-text-generator' ); ?>">&times;</button>
+				</div>
+				<p class="beplus-backup-viewer__file" id="beplus-backup-viewer-file"></p>
+				<pre class="beplus-backup-viewer__body" id="beplus-backup-viewer-body"></pre>
+			</div>
+		</div>
 		</div>
 		<?php
 	}

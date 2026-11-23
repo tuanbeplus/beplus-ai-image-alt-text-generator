@@ -1,1 +1,1705 @@
-!function(e){"use strict";var t={running:!1,cancelled:!1,queue:[],total:0,done:0,startTime:0,batchSize:25,snapshotIds:[],singleRow:!1,singleRowId:0,scope:"all_linked",missingOnly:!0,postTypes:[],taxonomies:[],stats:{total_targeted:0,missing_alt:0,has_alt:0},statuses:{},allIds:[],idSet:{},crawledIds:[],restrictToRendered:!1,unresolved:0,discoveryStop:!1,capped:0,discovery:{active:!1,phase:"",cursor:"",rendered:!1,unresolved:0,warning:""}},s=null;function n(){return beplusAltText.icons&&beplusAltText.icons.sparkles?beplusAltText.icons.sparkles:""}function a(e){return null==e?"":String(e).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;")}function l(){return{post_types:e(".beplus-cpt-check:checked").map(function(){return e(this).val()}).get(),taxonomies:e(".beplus-tax-check:checked").map(function(){return e(this).val()}).get()}}function i(e){if(!e)return s&&window.clearTimeout(s),void(s=window.setTimeout(function(){o()},700));o()}function o(){s=null,e.ajax({url:beplusAltText.restUrl+"scan/state",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({scope:t.scope,missing_only:t.missingOnly,post_types:t.postTypes,taxonomies:t.taxonomies,stats:t.stats,attachment_ids:t.allIds,statuses:t.statuses,discovery:t.discovery}),contentType:"application/json; charset=utf-8",dataType:"json"})}function r(t){e("#stat-total").text(Number(t.total_targeted||0).toLocaleString()),e("#stat-missing").text(Number(t.missing_alt||0).toLocaleString()),e("#stat-has-alt").text(Number(t.has_alt||0).toLocaleString()),e("#scan-stats-grid").slideDown()}function c(t,s){var l=parseInt(t.attachment_id,10),i='<tr id="item-row-'+l+'" data-attachment-id="'+l+'"><th scope="row" class="check-column"><input type="checkbox" class="beplus-row-check" value="'+l+'"></th><td class="beplus-col-no">'+(s+1)+'</td><td class="beplus-col-thumb">'+(t.thumb_url?'<img src="'+a(t.thumb_url)+'" class="beplus-table-thumb" alt="">':'<span class="beplus-table-thumb beplus-table-thumb--empty"></span>')+'</td><td><strong class="beplus-row-title">'+a(t.title||"—")+'</strong><div class="beplus-row-meta">'+a(t.role||"")+'</div></td><td class="beplus-col-current"><span class="beplus-current-alt">'+(t.old_alt?a(t.old_alt):"<em>"+a(beplusAltText.i18n.empty)+"</em>")+'</span></td><td class="beplus-col-gen"><textarea class="beplus-gen-alt" rows="2" data-attachment-id="'+l+'" placeholder="'+a(beplusAltText.i18n.genPlaceholder)+'" disabled></textarea></td><td class="beplus-col-status"><span class="beplus-badge beplus-badge-idle">'+a(beplusAltText.i18n.pending)+'</span></td><td class="beplus-col-action"><button type="button" class="button button-small beplus-row-gen-btn" data-attachment-id="'+l+'">'+n()+'<span class="beplus-btn-label">'+a(beplusAltText.i18n.generate)+'</span></button><button type="button" class="button button-small button-primary beplus-row-save-btn" data-attachment-id="'+l+'" style="display:none;margin-top:4px;">'+a(beplusAltText.i18n.save)+"</button></td></tr>";e("#review-table-body").append(i)}function d(){Object.keys(t.statuses).forEach(function(s){var n=parseInt(s,10),l=t.statuses[s],i=e("#item-row-"+n);if(i.length)if("saved"===l){var o=i.find(".beplus-current-alt").text(),r=i.find(".beplus-gen-alt");o&&o.trim()&&""!==o.trim()&&r.val(o).prop("disabled",!1).data("saved",o),i.find(".beplus-col-status").html('<span class="beplus-badge beplus-badge-success">'+a(beplusAltText.i18n.saved)+"</span>"),i.find(".beplus-row-gen-btn").removeClass("button-primary").find(".beplus-btn-label").text(beplusAltText.i18n.regenerate)}else"error"===l&&i.find(".beplus-col-status").html('<span class="beplus-badge beplus-badge-danger">'+a(beplusAltText.i18n.error)+"</span>")})}function u(){var t=e(".beplus-row-check:checked").length;e("#selected-count").text(t),e("#btn-generate-selected").prop("disabled",0===t)}function p(t){return e(t).map(function(){return parseInt(e(this).val(),10)}).get().filter(function(e){return e>0})}function b(){return t.allIds.length&&Object.keys(t.statuses).length?t.allIds.filter(function(e){return"saved"!==t.statuses[e]}):[]}function g(){var s=e("#btn-generate-resume"),n=t.running?[]:b();n.length&&!t.singleRow?(e("#resume-label").text(beplusAltText.i18n.resumeGeneration+" ("+n.length.toLocaleString()+")"),s.show()):s.hide()}function f(s,n){t.running||(s&&0!==s.length?(t.running=!0,t.cancelled=!1,t.queue=s.slice(),t.total=s.length,t.done=0,t.startTime=Date.now(),t.snapshotIds=s.slice(),t.singleRow=!!n&&1===s.length,t.singleRowId=t.singleRow?s[0]:0,g(),t.singleRow?(e("#item-row-"+t.singleRowId).find(".beplus-col-gen").addClass("is-loading"),e("#item-row-"+t.singleRowId).find(".beplus-row-gen-btn, .beplus-row-save-btn").prop("disabled",!0)):(e("#progress-container").slideDown(),e("#btn-cancel-generating").show(),e("#btn-generate-all, #btn-generate-selected").prop("disabled",!0),v()),h(!0)):window.alert(beplusAltText.i18n.pickImages))}function h(s){if(t.cancelled)x(beplusAltText.i18n.cancelled);else if(0!==t.queue.length){var n=t.queue.splice(0,t.batchSize);t.singleRow||e("#progress-current-info").html('<span class="spinner is-active" style="float:none;margin:0 4px;"></span> '+a(beplusAltText.i18n.generating)+" ("+n.length+")"),e.ajax({url:beplusAltText.restUrl+"batch/generate",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({attachment_ids:n,is_first_batch:s,all_target_ids:s?t.snapshotIds:[],time_budget:15}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(s){if(!s||!s.success||!Array.isArray(s.results))return m(n,s&&s.error||beplusAltText.i18n.requestFailed),t.done+=n.length,void v();var l=s.results,i=Array.isArray(s.remaining)?s.remaining:[];if(!l.length)return m(n,beplusAltText.i18n.requestFailed),t.done+=n.length,void v();!function(s){s.forEach(function(s){var n=parseInt(s.attachment_id,10),l=e("#item-row-"+n);if(l.length){var i=l.find(".beplus-col-status"),o=l.find(".beplus-gen-alt"),r=l.find(".beplus-row-save-btn");if("success"===s.status&&s.new_alt)t.statuses[n]="saved",o.val(s.new_alt).prop("disabled",!1).data("saved",s.new_alt),r.hide().prop("disabled",!1),s.flags&&s.flags.length?i.html('<span class="beplus-badge beplus-badge-warning" title="'+a(s.flags.join(", "))+'">'+a(beplusAltText.i18n.saved)+" *</span>"):i.html('<span class="beplus-badge beplus-badge-success">'+a(beplusAltText.i18n.saved)+"</span>"),l.find(".beplus-row-gen-btn").removeClass("button-primary").find(".beplus-btn-label").text(beplusAltText.i18n.regenerate);else{var c=s.error?String(s.error):"";i.html('<span class="beplus-badge beplus-badge-danger" title="'+a(c)+'">'+a(beplusAltText.i18n.error)+"</span>"+(c?'<span class="beplus-row-error">'+a(c.slice(0,160))+"</span>":""))}}})}(l),t.done+=l.length,i.length&&(t.queue=i.concat(t.queue)),v()}).fail(function(){m(n,beplusAltText.i18n.requestFailed),t.done+=n.length,v()}).always(function(){i(!1),h(!1)})}else x(beplusAltText.i18n.completed)}function m(s,n){s.forEach(function(s){t.statuses[parseInt(s,10)]="error",e("#item-row-"+s).find(".beplus-col-status").html('<span class="beplus-badge beplus-badge-danger" title="'+a(n)+'">'+a(beplusAltText.i18n.error)+"</span>")})}function v(){var s=t.total>0?Math.min(100,Math.round(t.done/t.total*100)):0;if(e("#progress-percent").text(s+"%"),e("#progress-counts").text(t.done.toLocaleString()+" / "+t.total.toLocaleString()),e("#progress-fill").css("width",s+"%"),t.done>0&&t.total>t.done){var n=(Date.now()-t.startTime)/1e3,a=t.done/n,l=Math.round((t.total-t.done)/(a||1)),i=Math.floor(l/60),o=l%60;e("#progress-eta").text("ETA: ~"+i+"m "+o+"s")}else t.done>=t.total&&e("#progress-eta").text("")}function x(s){t.running=!1,t.cancelled=!1,t.queue=[],e(".beplus-col-gen.is-loading").removeClass("is-loading"),e(".beplus-row-gen-btn, .beplus-row-save-btn").prop("disabled",!1),e("#btn-cancel-generating").hide(),e("#btn-generate-all").prop("disabled",!1),u(),t.singleRow?(t.singleRow=!1,t.singleRowId=0):e("#progress-current-info").html('<strong class="beplus-progress-done">'+a(s)+"</strong>"),g()}function w(){var s=[];return"all_media"!==t.scope&&s.push("discover"),(e("#scan_rendered").is(":checked")||"frontend"===t.scope)&&s.push("crawl"),s}function y(e,s){s&&(t.idSet={}),e.forEach(function(e){t.idSet[e]=!0})}function T(s,n,a){if(t.discoveryStop||n>=s.length)A();else{var l=s[n];t.discovery={active:!0,phase:l,cursor:a||"",rendered:e("#scan_rendered").is(":checked")||"frontend"===t.scope,unresolved:t.unresolved,warning:t.discovery&&t.discovery.warning?t.discovery.warning:""},k(beplusAltText.i18n.discovering),e.ajax({url:beplusAltText.restUrl+"scan/discover",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({scope:t.scope,phase:l,cursor:a||"",missing_only:t.missingOnly,post_types:t.postTypes,taxonomies:t.taxonomies}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(e){if(!t.discoveryStop&&e&&e.success){e.warning&&(t.discovery.warning=e.warning),t.unresolved+=parseInt(e.unresolved,10)||0;var a=(e.ids||[]).map(function(e){return parseInt(e,10)}).filter(function(e){return e>0});"crawl"===l&&a.forEach(function(e){-1===t.crawledIds.indexOf(e)&&t.crawledIds.push(e)}),_(a.filter(function(e){return!t.idSet[e]}),function(){k(e.label||beplusAltText.i18n.discovering),e.done?T(s,n+1,""):T(s,n,e.cursor||"")})}else A()}).fail(function(){A()})}}function _(s,n){s.length?(y(s,!1),t.allIds=t.allIds.concat(s),e.ajax({url:beplusAltText.restUrl+"scan/rows",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({attachment_ids:s.slice(0,200)}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(a){var l=a&&a.items?a.items:[];!function(t){if(t.length){var s=e("#review-table-body");s.find(".beplus-empty-row").remove();var n=s.find("tr").length;t.forEach(function(e,t){c(e,n+t)}),u()}}(l),function(e){t.missingOnly?(t.stats.total_targeted=t.allIds.length,t.stats.missing_alt=t.allIds.length):(e.forEach(function(e){e.old_alt?t.stats.has_alt+=1:t.stats.missing_alt+=1}),t.stats.total_targeted=t.allIds.length),r(t.stats)}(l),s.length>200?_(s.slice(200),n):n()}).fail(function(){n()})):n()}function A(){var s,n=t.discovery&&t.discovery.warning?t.discovery.warning:"";t.restrictToRendered&&t.crawledIds.length&&!n&&(s={},t.crawledIds.forEach(function(e){s[e]=!0}),t.allIds=t.allIds.filter(function(e){return s[e]}),y(t.allIds,!0),e("#review-table-body tr").each(function(){var t=parseInt(e(this).data("attachment-id"),10);s[t]||e(this).remove()}),t.stats.total_targeted=t.allIds.length,t.missingOnly&&(t.stats.missing_alt=t.allIds.length),r(t.stats),u()),t.discovery.active=!1,t.discovery.unresolved=t.unresolved;var a=n||beplusAltText.i18n.discoveryDone;t.unresolved&&(a+=" "+t.unresolved+" "+beplusAltText.i18n.unresolvedUrls),t.capped&&(a+=" "+beplusAltText.i18n.scanCapped.replace("%d",t.capped.toLocaleString())),k(a),i(!0),e("#btn-scan-media").prop("disabled",!1).removeClass("is-loading")}function k(s){var n=t.discovery&&t.discovery.active?' <button type="button" class="button-link" id="btn-stop-discovery">'+a(beplusAltText.i18n.stopScan)+"</button>":"";e("#scan-discovery-status").html(a(s)+n).show()}function S(){return'<div class="beplus-media-gen"><button type="button" class="button beplus-media-gen-btn">'+n()+'<span class="beplus-btn-label">'+a(beplusAltText.i18n.generateAlt)+'</span></button><span class="beplus-media-gen__status" aria-live="polite"></span></div>'}function I(){document.querySelector(".media-modal")&&e(".media-modal .setting.alt-text").each(function(){var t=e(this);t.next(".beplus-media-gen").length||t.after(S())})}e(document).ready(function(){!function(){var t=e("#scan_scope"),s=e("#advanced-panel");function n(n){var a="advanced"===t.val(),l="frontend"===t.val();s.toggleClass("is-open",a),e("#scan_rendered").prop("disabled",l),l&&e("#scan_rendered").prop("checked",!0),n&&s.stop(!0,!0)[a?"slideDown":"slideUp"](120)}t.on("change",function(){n(!0)}),n(!1)}(),e(document).on("click",".beplus-toggle-all",function(t){t.preventDefault();var s=e(this).data("target"),n=e(s),a=n.length>0&&n.filter(":checked").length===n.length;n.prop("checked",!a)}),e("#btn-scan-media").on("click",function(s){s.preventDefault();var n=e(this),o=e("#scan_scope").val(),p=e("#scan_missing_only").is(":checked"),b=l();"advanced"!==o||0!==b.post_types.length||0!==b.taxonomies.length?(n.prop("disabled",!0).addClass("is-loading"),e.ajax({url:beplusAltText.restUrl+"scan",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({scope:o,missing_only:p,post_types:b.post_types,taxonomies:b.taxonomies}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(s){if(s&&s.success){t.batchSize=parseInt(beplusAltText.settings.batch_size,10)||10,t.scope=o,t.missingOnly=p,t.postTypes=b.post_types,t.taxonomies=b.taxonomies,t.allIds=(s.attachment_ids||[]).map(function(e){return parseInt(e,10)}),y(t.allIds,!0),t.stats={total_targeted:parseInt(s.total_targeted,10)||0,missing_alt:parseInt(s.missing_alt,10)||0,has_alt:parseInt(s.has_alt,10)||0},t.statuses={},t.unresolved=0,t.crawledIds=[],t.discoveryStop=!1,t.capped=s.truncated&&parseInt(s.max_scan_images,10)||0,t.restrictToRendered="all_media"===o&&e("#scan_rendered").is(":checked"),r(t.stats),function(t){var s=e("#review-table-body").empty();if(!t.length)return s.append('<tr><td colspan="8" class="beplus-empty-row">'+a(beplusAltText.i18n.noImages)+"</td></tr>"),void u();t.forEach(function(e,t){c(e,t)}),e("#check-all-images").prop("checked",!1),d(),u()}(s.items||[]),e("#review-panel").slideDown();var l=w();l.length&&!1!==s.discover||t.restrictToRendered?T(l,0,""):(t.discovery={active:!1,phase:"",cursor:"",rendered:!1,unresolved:0,warning:""},t.capped&&k(beplusAltText.i18n.scanCapped.replace("%d",t.capped.toLocaleString())),i(!0),n.prop("disabled",!1).removeClass("is-loading"))}else window.alert(beplusAltText.i18n.requestFailed)}).fail(function(){window.alert(beplusAltText.i18n.requestFailed),n.prop("disabled",!1).removeClass("is-loading")})):window.alert(beplusAltText.i18n.pickTarget)}),e(document).on("change","#check-all-images",function(){e(".beplus-row-check").prop("checked",e(this).is(":checked")),u()}),e(document).on("change",".beplus-row-check",function(){var t=e(".beplus-row-check").length,s=e(".beplus-row-check:checked").length;e("#check-all-images").prop("checked",t>0&&t===s),u()}),e(document).on("click",".beplus-row-gen-btn",function(t){t.preventDefault();var s=parseInt(e(this).data("attachment-id"),10);s>0&&f([s],!0)}),e("#btn-generate-selected").on("click",function(e){e.preventDefault(),f(p(".beplus-row-check:checked"),!1)}),e("#btn-generate-all").on("click",function(e){e.preventDefault(),f(p(".beplus-row-check"),!1)}),e("#btn-generate-resume").on("click",function(e){e.preventDefault(),f(b(),!1)}),e("#btn-cancel-generating").on("click",function(e){e.preventDefault(),t.cancelled=!0}),e(document).on("input",".beplus-gen-alt",function(){var t=e(this),s=t.data("saved")||"";t.closest("tr").find(".beplus-row-save-btn").toggle(t.val().trim()!==String(s).trim())}),e(document).on("click",".beplus-row-save-btn",function(s){s.preventDefault();var n=e(this),l=parseInt(n.data("attachment-id"),10),o=e("#item-row-"+l).find(".beplus-gen-alt"),r=o.val();r&&r.trim()&&(n.prop("disabled",!0).text(beplusAltText.i18n.saving),e.ajax({url:beplusAltText.restUrl+"batch/apply-single",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({attachment_id:l,alt_text:r}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(s){s&&s.success?(o.data("saved",r),t.statuses[l]="saved",i(!1),e("#item-row-"+l).find(".beplus-col-status").html('<span class="beplus-badge beplus-badge-success">'+a(beplusAltText.i18n.saved)+"</span>"),n.hide()):window.alert(beplusAltText.i18n.requestFailed)}).fail(function(){window.alert(beplusAltText.i18n.requestFailed)}).always(function(){n.prop("disabled",!1).text(beplusAltText.i18n.save)}))}),e(document).on("click",".beplus-quick-gen-btn",function(t){t.preventDefault();var s=e(this),n=parseInt(s.data("attachment-id"),10),l=e("#beplus-col-"+n);s.prop("disabled",!0).find(".beplus-btn-label").text(beplusAltText.i18n.generating),e.ajax({url:beplusAltText.restUrl+"batch/generate",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({attachment_ids:[n],is_first_batch:!0,all_target_ids:[n]}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(e){if(e&&e.success&&e.results&&e.results[0]){var t=e.results[0];"success"===t.status?l.html('<span class="beplus-alt-preview">'+a(t.new_alt)+'</span><br><span class="beplus-badge beplus-badge-success">'+a(beplusAltText.i18n.updated)+"</span>"):(window.alert(t.error||beplusAltText.i18n.requestFailed),s.prop("disabled",!1).find(".beplus-btn-label").text(beplusAltText.i18n.generateAiAlt))}}).fail(function(){window.alert(beplusAltText.i18n.requestFailed),s.prop("disabled",!1).find(".beplus-btn-label").text(beplusAltText.i18n.generateAiAlt)})}),e(document).on("click","#btn-stop-discovery",function(e){e.preventDefault(),t.discoveryStop=!0}),e("#btn-clear-alt").on("click",function(s){if(s.preventDefault(),t.discovery&&t.discovery.active)window.alert(beplusAltText.i18n.waitForScan);else if(window.confirm(beplusAltText.i18n.confirmClearAlt)&&window.confirm(beplusAltText.i18n.confirmClearAltAgain)){var n=e(this);n.prop("disabled",!0),e.ajax({url:beplusAltText.restUrl+"scan/clear-alt",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({scope:e("#scan_scope").val(),post_types:l().post_types,taxonomies:l().taxonomies,attachment_ids:t.allIds}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(s){s&&s.success?(window.alert(beplusAltText.i18n.clearedAlt+" ("+(s.cleared||0)+")"),t.allIds=[],t.idSet={},t.statuses={},e("#review-table-body").empty(),e("#review-panel").hide(),e("#scan-stats-grid").hide()):window.alert(beplusAltText.i18n.requestFailed)}).fail(function(e){var t=e.responseJSON&&e.responseJSON.message?e.responseJSON.message:beplusAltText.i18n.requestFailed;window.alert(t)}).always(function(){n.prop("disabled",!1)})}}),function(){var t=e("#attachment_alt");if(t.length){var s=t.closest(".attachment-alt-text"),n=s.length?s:t;n.next(".beplus-media-gen").length||n.after(S())}}(),function(){if("function"==typeof window.MutationObserver){var t=!1;new window.MutationObserver(s).observe(document.body,{childList:!0,subtree:!0}),e(document).on("click",".media-modal",s),I()}function s(){t||(t=!0,window.setTimeout(function(){t=!1,I()},30))}}(),e(document).on("click",".beplus-media-gen-btn",function(t){t.preventDefault(),function(t){if(!t.prop("disabled")){var s=t.closest(".beplus-media-gen"),n=s.find(".beplus-media-gen__status"),a=function(t){var s=t.closest("[data-id]"),n=s.length?parseInt(s.attr("data-id"),10):0;if(n>0)return n;if(t.closest(".media-modal").length){if(window.wp&&wp.media&&wp.media.frame){var a=wp.media.frame.state&&wp.media.frame.state(),l=a&&a.get?a.get("selection"):null,i=l&&l.first?l.first():null;if(i&&i.id)return parseInt(i.id,10)}var o=e(".media-modal li.attachment.selected").first();return(n=parseInt(o.attr("data-id"),10))>0?n:0}var r=parseInt(e("#post_ID").val(),10);if(r>0)return r;var c=/postid-(\d+)/.exec(document.body.className);return c?parseInt(c[1],10):0}(s);a?(t.prop("disabled",!0),n.removeClass("is-error").text(beplusAltText.i18n.generatingAlt),e.ajax({url:beplusAltText.restUrl+"batch/generate",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({attachment_ids:[a],is_first_batch:!0,all_target_ids:[a],time_budget:15}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(t){var a=t&&t.results?t.results[0]:null;a&&"success"===a.status&&a.new_alt?(function(t,s){var n=t.closest(".media-modal").length>0,a=n?e(".media-modal .setting.alt-text textarea").first():e("#attachment_alt");a.length&&(a.val(s).trigger("input"),n&&a.trigger("change"))}(s,a.new_alt),n.removeClass("is-error").text(beplusAltText.i18n.altGenerated)):n.addClass("is-error").text(a&&a.error?String(a.error).slice(0,160):beplusAltText.i18n.altFailed)}).fail(function(){n.addClass("is-error").text(beplusAltText.i18n.altFailed)}).always(function(){t.prop("disabled",!1)})):n.addClass("is-error").text(beplusAltText.i18n.altFailed)}}(e(this))}),e.ajax({url:beplusAltText.restUrl+"scan/state",method:"GET",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},dataType:"json"}).done(function(s){var n=s&&s.state?s.state:null,a=n&&n.discovery&&n.discovery.active;n&&Array.isArray(n.attachment_ids)&&(0!==n.attachment_ids.length||a)&&(function(t){t.scope&&e("#scan_scope").val(t.scope).trigger("change"),e("#scan_missing_only").prop("checked",!!t.missing_only),e(".beplus-cpt-check").prop("checked",!1),(t.post_types||[]).forEach(function(t){e('.beplus-cpt-check[value="'+t+'"]').prop("checked",!0)}),e(".beplus-tax-check").prop("checked",!1),(t.taxonomies||[]).forEach(function(t){e('.beplus-tax-check[value="'+t+'"]').prop("checked",!0)})}(n),t.scope=n.scope||"all_linked",t.missingOnly=!!n.missing_only,t.postTypes=n.post_types||[],t.taxonomies=n.taxonomies||[],t.stats=n.stats||{total_targeted:n.attachment_ids.length,missing_alt:0,has_alt:0},t.statuses=n.statuses&&"object"==typeof n.statuses?n.statuses:{},t.allIds=(n.attachment_ids||[]).map(function(e){return parseInt(e,10)}),y(t.allIds,!0),t.discovery=n.discovery||t.discovery,t.unresolved=t.discovery.unresolved||0,t.discovery.rendered&&e("#scan_rendered").prop("checked",!0),r(t.stats),function(s){var n=t.allIds.slice(),a=200,l=0;function i(){if(l>=n.length)return e("#check-all-images").prop("checked",!1),d(),u(),void(s&&s());var t=n.slice(l,l+a);e.ajax({url:beplusAltText.restUrl+"scan/rows",method:"POST",beforeSend:function(e){e.setRequestHeader("X-WP-Nonce",beplusAltText.nonce)},data:JSON.stringify({attachment_ids:t}),contentType:"application/json; charset=utf-8",dataType:"json"}).done(function(e){e&&e.success&&Array.isArray(e.items)&&e.items.forEach(function(e,t){c(e,l+t)})}).always(function(){l+=t.length,i()})}e("#review-table-body").empty(),e("#review-panel").slideDown(),i()}(function(){var e,s,n;g(),t.discovery&&t.discovery.active&&t.discovery.phase&&T([t.discovery.phase].concat((e=t.discovery.phase,s=w(),(n=s.indexOf(e))<0?[]:s.slice(n+1))),0,t.discovery.cursor||"")}))})})}(jQuery);
+/******/ (function() { // webpackBootstrap
+/*!****************************************!*\
+  !*** ./admin/js/src/bulk-generator.js ***!
+  \****************************************/
+/**
+ * Beplus AI Image Alt Text Generator — Bulk Generator orchestrator.
+ *
+ * The table is a paginated media browser: every page comes from
+ * `POST /media/query` and nothing about the library is cached in the browser or
+ * in user meta. Generation streams through `POST /media/ids` (ID cursor) so the
+ * window stays stable while alt text is written.
+ *
+ * @package BeplusAiImageAltTextGenerator
+ */
+
+( function ( $ ) {
+	'use strict';
+
+	var state = {
+		running: false,
+		cancelled: false,
+		queue: [],
+		total: 0,
+		done: 0,
+		startTime: 0,
+		batchSize: 25,
+		snapshotDone: false,
+		singleRow: false,
+		singleRowId: 0,
+		page: 1,
+		perPage: 50,
+		search: '',
+		missingOnly: true,
+		orderby: 'date',
+		order: 'desc',
+		totalPages: 0,
+		libraryTotal: 0,
+		statuses: {},
+		successCount: 0,
+		errorCount: 0,
+		consecutiveErrors: 0,
+		stopReason: '',
+		allOut: false,
+		cursor: null,
+		cursorDone: false,
+		runningChunk: false,
+		loading: false,
+		lastRowCount: 0,
+		lastBodyHeight: 0
+	};
+
+	/**
+	 * Stop a run after this many failures in a row.
+	 *
+	 * Repeated identical failures mean a broken configuration or an unusable
+	 * provider, not bad luck on a few images.
+	 */
+	var MAX_CONSECUTIVE_ERRORS = 5;
+
+	var searchTimer = null;
+
+	/**
+	 * URL parameter names for the table state.
+	 *
+	 * Everything is prefixed because `page` is WordPress' own admin screen slug
+	 * on this URL; overwriting it replaced the plugin page and broke the screen.
+	 */
+	var URL_PARAM = {
+		page: 'beplus_page',
+		perPage: 'beplus_per_page',
+		search: 'beplus_search',
+		missing: 'beplus_missing_only',
+		orderby: 'beplus_orderby',
+		order: 'beplus_order'
+	};
+
+	/**
+	 * Sparkles markup shared by every generate button.
+	 *
+	 * @return {string} SVG markup, or an empty string.
+	 */
+	function rowIcon() {
+		return ( beplusAltText.icons && beplusAltText.icons.sparkles ) ? beplusAltText.icons.sparkles : '';
+	}
+
+	/**
+	 * Escape a value for safe HTML insertion.
+	 *
+	 * @param {*} value Raw value.
+	 * @return {string} Escaped string.
+	 */
+	function esc( value ) {
+		if ( value === null || value === undefined ) {
+			return '';
+		}
+		return String( value )
+			.replace( /&/g, '&amp;' )
+			.replace( /</g, '&lt;' )
+			.replace( />/g, '&gt;' )
+			.replace( /"/g, '&quot;' )
+			.replace( /'/g, '&#039;' );
+	}
+
+	/**
+	 * Escape a value for an HTML attribute.
+	 *
+	 * @param {*} value Raw value.
+	 * @return {string} Escaped string.
+	 */
+	function escAttr( value ) {
+		return esc( value ).replace( /`/g, '&#096;' );
+	}
+
+	$( document ).ready( function () {
+		readUrlState();
+
+		// The server sends the saved chunk size; without this the queue always
+		// used the hard-coded default and ignored the setting.
+		state.batchSize = parseInt( beplusAltText.settings.batch_size, 10 ) || 10;
+		initToolbar();
+		initTableSelection();
+		initGeneration();
+		initQuickButtons();
+		initClearAlt();
+		initMediaAltButtons();
+
+		loadPage( state.page, { pushUrl: false } );
+	} );
+
+	/**
+	 * Read the filter set from the URL so a reload keeps the view.
+	 */
+	function readUrlState() {
+		var params = new URLSearchParams( window.location.search );
+
+		// `page` is WordPress' own admin page slug on this screen, so every
+		// filter parameter carries a `beplus_` prefix to stay clear of core.
+		var urlPage = parseInt( params.get( URL_PARAM.page ), 10 );
+		state.page = urlPage > 0 ? urlPage : 1;
+
+		// Page size and sort default to whatever the server rendered from the
+		// saved settings; the URL only overrides them.
+		state.perPage = parseInt( $( '#media_per_page' ).val(), 10 ) || 50;
+		state.search = params.get( URL_PARAM.search ) || '';
+		state.missingOnly = params.get( URL_PARAM.missing ) === null
+			? $( '#media_missing_only' ).is( ':checked' )
+			: params.get( URL_PARAM.missing ) === '1';
+
+		var orderParts = String( $( '#media_orderby' ).val() || 'date|desc' ).split( '|' );
+		state.orderby = orderParts[ 0 ] || 'date';
+		state.order = orderParts[ 1 ] || 'desc';
+
+		if ( params.get( URL_PARAM.perPage ) ) {
+			var requested = parseInt( params.get( URL_PARAM.perPage ), 10 );
+			if ( requested > 0 && $( '#media_per_page option[value="' + requested + '"]' ).length ) {
+				state.perPage = requested;
+			}
+		}
+
+		if ( params.get( URL_PARAM.orderby ) ) {
+			var combo = params.get( URL_PARAM.orderby ) + '|' + ( params.get( URL_PARAM.order ) || 'desc' );
+			if ( $( '#media_orderby option[value="' + combo + '"]' ).length ) {
+				state.orderby = params.get( URL_PARAM.orderby );
+				state.order = params.get( URL_PARAM.order ) || 'desc';
+			}
+		}
+
+		$( '#media_search' ).val( state.search );
+		$( '#media_missing_only' ).prop( 'checked', state.missingOnly );
+		$( '#media_orderby' ).val( state.orderby + '|' + state.order );
+		$( '#media_per_page' ).val( String( state.perPage ) );
+	}
+
+	/**
+	 * Mirror the current filter set into the URL.
+	 */
+	function pushUrl() {
+		if ( ! window.history || ! window.history.replaceState ) {
+			return;
+		}
+
+		var params = new URLSearchParams( window.location.search );
+
+		// Never touch WordPress' own `page`/`paged` parameters: overwriting
+		// `page` replaced the admin screen slug and broke the page.
+		params.set( URL_PARAM.page, String( state.page ) );
+		params.set( URL_PARAM.perPage, String( state.perPage ) );
+		params.set( URL_PARAM.orderby, state.orderby );
+		params.set( URL_PARAM.order, state.order );
+		params.set( URL_PARAM.missing, state.missingOnly ? '1' : '0' );
+
+		if ( state.search ) {
+			params.set( URL_PARAM.search, state.search );
+		} else {
+			params.delete( URL_PARAM.search );
+		}
+
+		window.history.replaceState( null, '', window.location.pathname + '?' + params.toString() );
+	}
+
+	/**
+	 * Wire the toolbar controls.
+	 */
+	function initToolbar() {
+		$( '#media_search' ).on( 'input', function () {
+			var value = $( this ).val();
+
+			if ( searchTimer ) {
+				window.clearTimeout( searchTimer );
+			}
+
+			searchTimer = window.setTimeout( function () {
+				state.search = $.trim( value );
+				loadPage( 1 );
+			}, 400 );
+		} );
+
+		$( '#media_search' ).on( 'keydown', function ( e ) {
+			if ( 'Enter' !== e.key ) {
+				return;
+			}
+
+			e.preventDefault();
+			if ( searchTimer ) {
+				window.clearTimeout( searchTimer );
+			}
+			state.search = $.trim( $( this ).val() );
+			loadPage( 1 );
+		} );
+
+		$( '#media_missing_only' ).on( 'change', function () {
+			state.missingOnly = $( this ).is( ':checked' );
+			loadPage( 1 );
+		} );
+
+		$( '#media_orderby' ).on( 'change', function () {
+			var parts = String( $( this ).val() ).split( '|' );
+			state.orderby = parts[ 0 ] || 'date';
+			state.order = parts[ 1 ] || 'desc';
+			loadPage( 1 );
+		} );
+
+		$( '#media_per_page' ).on( 'change', function () {
+			state.perPage = parseInt( $( this ).val(), 10 ) || 50;
+			loadPage( 1 );
+		} );
+
+		$( '#btn-reload-media' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			loadPage( state.page );
+		} );
+
+		$( document ).on( 'click', '.beplus-page-btn', function ( e ) {
+			e.preventDefault();
+
+			var target = parseInt( $( this ).data( 'page' ), 10 );
+			if ( target > 0 ) {
+				loadPage( target );
+			}
+		} );
+
+		$( document ).on( 'keydown', '#pagination-jump', function ( e ) {
+			if ( 'Enter' !== e.key ) {
+				return;
+			}
+
+			e.preventDefault();
+			var target = parseInt( $( this ).val(), 10 );
+			if ( target > 0 ) {
+				loadPage( target );
+			}
+		} );
+	}
+
+	/**
+	 * Build the filter payload sent to the REST endpoints.
+	 *
+	 * @return {Object} Filter payload.
+	 */
+	function filterPayload() {
+		return {
+			search: state.search,
+			missing_only: state.missingOnly,
+			orderby: state.orderby,
+			order: state.order
+		};
+	}
+
+	/**
+	 * Fetch and render one page of the media browser.
+	 *
+	 * @param {number} page      1-based page.
+	 * @param {Object} options   `pushUrl` decides whether the URL is rewritten.
+	 */
+	function loadPage( page, options ) {
+		options = options || {};
+		state.page = Math.max( 1, page || 1 );
+
+		if ( state.loading ) {
+			return;
+		}
+
+		state.loading = true;
+		renderSkeleton();
+
+		$.ajax( {
+			url: beplusAltText.restUrl + 'media/query',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( $.extend( filterPayload(), {
+				page: state.page,
+				per_page: state.perPage,
+				with_stats: true
+			} ) ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				state.loading = false;
+
+				if ( ! response || ! response.success ) {
+					renderEmpty( beplusAltText.i18n.requestFailed );
+					return;
+				}
+
+				state.page = parseInt( response.page, 10 ) || 1;
+				state.perPage = parseInt( response.per_page, 10 ) || state.perPage;
+				state.totalPages = parseInt( response.total_pages, 10 ) || 0;
+				state.libraryTotal = parseInt( response.total, 10 ) || 0;
+
+				if ( response.stats ) {
+					state.totals = response.stats;
+				}
+
+				$( '#total-count' ).text( state.libraryTotal.toLocaleString() );
+
+				renderRows( response.items || [] );
+				renderPagination( response );
+
+				if ( options.pushUrl !== false ) {
+					pushUrl();
+				}
+
+				updateSelectionCount();
+				updateMissingOnlyHint();
+			} )
+			.fail( function ( jqXHR ) {
+				state.loading = false;
+
+				var message = ( jqXHR.responseJSON && jqXHR.responseJSON.message )
+					? jqXHR.responseJSON.message
+					: beplusAltText.i18n.requestFailed;
+
+				renderEmpty( message );
+			} );
+	}
+
+	/**
+	 * Placeholder rows while the page loads.
+	 */
+	function renderSkeleton() {
+		var rows = '';
+		var $wrap = $( '.beplus-table-responsive' );
+		var $body = $( '#review-table-body' );
+
+		// Remember the exact height of what is on screen and reserve it while
+		// loading. Measuring beats guessing: row height depends on the title,
+		// the textarea and the thumbnail, so a computed estimate always drifts.
+		var current = Math.round( $body[ 0 ] ? $body[ 0 ].getBoundingClientRect().height : 0 );
+		if ( current > 0 ) {
+			state.lastBodyHeight = current;
+		}
+
+		// +the header row, no extra slack: the wrapper must match exactly.
+		if ( state.lastBodyHeight > 0 ) {
+			$wrap.css( 'min-height', ( state.lastBodyHeight + 43 ) + 'px' );
+		}
+
+		var count = state.lastRowCount || state.perPage;
+		count = Math.max( 1, Math.min( count, 500 ) );
+
+		for ( var i = 0; i < count; i++ ) {
+			rows += '<tr class="beplus-skeleton-row">' +
+				'<th class="check-column"></th>' +
+				'<td class="beplus-col-no"><span class="beplus-skeleton"></span></td>' +
+				'<td class="beplus-col-thumb"><span class="beplus-skeleton beplus-skeleton--thumb"></span></td>' +
+				'<td><span class="beplus-skeleton"></span></td>' +
+				'<td><span class="beplus-skeleton"></span></td>' +
+				'<td><span class="beplus-skeleton"></span></td>' +
+				'<td><span class="beplus-skeleton"></span></td>' +
+				'<td><span class="beplus-skeleton"></span></td>' +
+				'</tr>';
+		}
+
+		$( '#review-table-body' ).html( rows );
+		$( '#pagination-summary' ).text( beplusAltText.i18n.loading );
+	}
+
+	/**
+	 * Render an empty / error state.
+	 *
+	 * @param {string} message Text.
+	 */
+	function renderEmpty( message ) {
+		$( '#review-table-body' ).html(
+			'<tr><td colspan="8" class="beplus-empty-row">' + esc( message ) + '</td></tr>'
+		);
+		$( '.beplus-table-responsive' ).css( 'min-height', '' );
+		$( '#pagination-summary' ).text( '' );
+		$( '#pagination-nav' ).empty();
+	}
+
+	/**
+	 * Render the table rows.
+	 *
+	 * @param {Array} items Row payloads.
+	 */
+	function renderRows( items ) {
+		$( '#review-table-body' ).empty();
+
+		if ( ! items.length ) {
+			renderEmpty( beplusAltText.i18n.noImages );
+			return;
+		}
+
+		var offset = ( state.page - 1 ) * state.perPage;
+
+		items.forEach( function ( item, index ) {
+			renderRow( item, offset + index );
+		} );
+
+		state.lastRowCount = items.length;
+
+		$( '#check-all-images' ).prop( 'checked', false );
+		applySavedStatuses();
+
+		// Real rows are in place: let the wrapper size itself again.
+		$( '.beplus-table-responsive' ).css( 'min-height', '' );
+	}
+
+	/**
+	 * Build and append one row.
+	 *
+	 * @param {Object} item  Row payload.
+	 * @param {number} index Zero-based position in the whole result set.
+	 */
+	function renderRow( item, index ) {
+		var id = parseInt( item.attachment_id, 10 );
+		var thumb = item.thumb_url
+			? '<img src="' + escAttr( item.thumb_url ) + '" class="beplus-table-thumb" alt="">'
+			: '<span class="beplus-table-thumb beplus-table-thumb--empty"></span>';
+		var meta = [];
+
+		if ( item.role ) {
+			meta.push( esc( item.role ) );
+		}
+		if ( item.filename ) {
+			meta.push( esc( item.filename ) );
+		}
+		if ( item.date ) {
+			meta.push( esc( item.date ) );
+		}
+
+		var row = '<tr id="item-row-' + id + '" data-attachment-id="' + id + '">' +
+			'<th scope="row" class="check-column"><input type="checkbox" class="beplus-row-check" value="' + id + '"></th>' +
+			'<td class="beplus-col-no">' + ( index + 1 ) + '</td>' +
+			'<td class="beplus-col-thumb">' + thumb + '</td>' +
+			'<td><strong class="beplus-row-title">' + esc( item.title || '—' ) + '</strong>' +
+				'<div class="beplus-row-meta">' + meta.join( ' · ' ) + '</div></td>' +
+			'<td class="beplus-col-current"><span class="beplus-current-alt">' +
+				( item.old_alt ? esc( item.old_alt ) : '<em>' + esc( beplusAltText.i18n.empty ) + '</em>' ) +
+				'</span></td>' +
+			'<td class="beplus-col-gen">' +
+				'<textarea class="beplus-gen-alt" rows="2" data-attachment-id="' + id + '" ' +
+					'placeholder="' + escAttr( beplusAltText.i18n.genPlaceholder ) + '" disabled></textarea>' +
+			'</td>' +
+			'<td class="beplus-col-status"><span class="beplus-badge beplus-badge-idle">' + esc( beplusAltText.i18n.pending ) + '</span></td>' +
+			'<td class="beplus-col-action">' +
+				'<button type="button" class="button button-small beplus-row-gen-btn" data-attachment-id="' + id + '">' +
+					rowIcon() +
+					'<span class="beplus-btn-label">' + esc( beplusAltText.i18n.generate ) + '</span>' +
+				'</button>' +
+				'<button type="button" class="button button-small button-primary beplus-row-save-btn" data-attachment-id="' + id + '" style="display:none;margin-top:4px;">' +
+					esc( beplusAltText.i18n.save ) +
+				'</button>' +
+			'</td>' +
+			'</tr>';
+
+		$( '#review-table-body' ).append( row );
+	}
+
+	/**
+	 * Render the pagination footer.
+	 *
+	 * @param {Object} response Page payload.
+	 */
+	function renderPagination( response ) {
+		var total = parseInt( response.total, 10 ) || 0;
+		var pages = parseInt( response.total_pages, 10 ) || 0;
+
+		if ( ! total ) {
+			$( '#pagination-summary' ).text( beplusAltText.i18n.noImages );
+			$( '#pagination-nav' ).empty();
+			return;
+		}
+
+		$( '#pagination-summary' ).text(
+			beplusAltText.i18n.showing
+				.replace( '%1$s', Number( response.from ).toLocaleString() )
+				.replace( '%2$s', Number( response.to ).toLocaleString() )
+				.replace( '%3$s', Number( total ).toLocaleString() )
+		);
+
+		var page = parseInt( response.page, 10 ) || 1;
+		var buttons = [];
+
+		function addButton( label, target, extraClass, disabled ) {
+			buttons.push(
+				'<button type="button" class="button beplus-page-btn ' + ( extraClass || '' ) + '" ' +
+				'data-page="' + target + '"' + ( disabled ? ' disabled' : '' ) + '>' + label + '</button>'
+			);
+		}
+
+		addButton( '&laquo;', 1, 'beplus-page-first', page <= 1 );
+		addButton( '&lsaquo;', page - 1, 'beplus-page-prev', page <= 1 );
+
+		pageWindow( page, pages ).forEach( function ( item ) {
+			if ( '…' === item ) {
+				buttons.push( '<span class="beplus-page-gap">…</span>' );
+				return;
+			}
+
+			buttons.push(
+				'<button type="button" class="button beplus-page-btn' + ( item === page ? ' is-current' : '' ) + '" ' +
+				'data-page="' + item + '"' + ( item === page ? ' aria-current="page"' : '' ) + '>' + item + '</button>'
+			);
+		} );
+
+		addButton( '&rsaquo;', page + 1, 'beplus-page-next', page >= pages );
+		addButton( '&raquo;', pages, 'beplus-page-last', page >= pages );
+
+		buttons.push(
+			'<label class="beplus-page-jump">' + esc( beplusAltText.i18n.goToPage ) +
+			' <input type="number" id="pagination-jump" min="1" max="' + pages + '" value="' + page + '"></label>'
+		);
+
+		$( '#pagination-nav' ).html( buttons.join( '' ) );
+	}
+
+	/**
+	 * Compact page list: first, last, and a window around the current page.
+	 *
+	 * @param {number} page  Current page.
+	 * @param {number} pages Total pages.
+	 * @return {Array} Page numbers and gaps.
+	 */
+	function pageWindow( page, pages ) {
+		var out = [];
+		var start = Math.max( 1, page - 2 );
+		var end = Math.min( pages, page + 2 );
+
+		if ( start > 1 ) {
+			out.push( 1 );
+			if ( start > 2 ) {
+				out.push( '…' );
+			}
+		}
+
+		for ( var i = start; i <= end; i++ ) {
+			out.push( i );
+		}
+
+		if ( end < pages ) {
+			if ( end < pages - 1 ) {
+				out.push( '…' );
+			}
+			out.push( pages );
+		}
+
+		return out;
+	}
+
+	/**
+	 * Explain how a reload resumes a run.
+	 */
+	function updateMissingOnlyHint() {
+		var $hint = $( '#pagination-summary' );
+		if ( state.missingOnly ) {
+			return;
+		}
+
+		$hint.addClass( 'is-warning' ).attr(
+			'title',
+			beplusAltText.i18n.resumeHint
+		);
+	}
+
+	/**
+	 * Re-apply persisted statuses after a render.
+	 */
+	function applySavedStatuses() {
+		Object.keys( state.statuses ).forEach( function ( key ) {
+			var id = parseInt( key, 10 );
+			var status = state.statuses[ key ];
+			var $row = $( '#item-row-' + id );
+
+			if ( ! $row.length ) {
+				return;
+			}
+
+			if ( 'saved' === status ) {
+				var alt = $row.find( '.beplus-current-alt' ).text();
+				var $ta = $row.find( '.beplus-gen-alt' );
+
+				if ( alt && alt.trim() && alt.trim() !== beplusAltText.i18n.empty ) {
+					$ta.val( alt ).prop( 'disabled', false ).data( 'saved', alt );
+				}
+
+				$row.find( '.beplus-col-status' ).html( '<span class="beplus-badge beplus-badge-success">' + esc( beplusAltText.i18n.saved ) + '</span>' );
+				$row.find( '.beplus-row-gen-btn' ).removeClass( 'button-primary' ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.regenerate );
+			} else if ( 'error' === status ) {
+				$row.find( '.beplus-col-status' ).html( '<span class="beplus-badge beplus-badge-danger">' + esc( beplusAltText.i18n.error ) + '</span>' );
+			}
+		} );
+	}
+
+	/**
+	 * Row checkbox + select-all handling (current page only).
+	 */
+	function initTableSelection() {
+		$( document ).on( 'change', '#check-all-images', function () {
+			$( '.beplus-row-check' ).prop( 'checked', $( this ).is( ':checked' ) );
+			updateSelectionCount();
+		} );
+
+		$( document ).on( 'change', '.beplus-row-check', function () {
+			var total = $( '.beplus-row-check' ).length;
+			var checked = $( '.beplus-row-check:checked' ).length;
+
+			$( '#check-all-images' ).prop( 'checked', total > 0 && total === checked );
+			updateSelectionCount();
+		} );
+	}
+
+	/**
+	 * Refresh the "Generate Selected" button state.
+	 */
+	function updateSelectionCount() {
+		var count = $( '.beplus-row-check:checked' ).length;
+		$( '#selected-count' ).text( count );
+		$( '#btn-generate-selected' ).prop( 'disabled', count === 0 );
+	}
+
+	/**
+	 * Get attachment IDs for checked rows.
+	 *
+	 * @param {string} selector Row checkbox selector.
+	 * @return {Array} Attachment IDs.
+	 */
+	function collectIds( selector ) {
+		return $( selector ).map( function () {
+			return parseInt( $( this ).val(), 10 );
+		} ).get().filter( function ( id ) { return id > 0; } );
+	}
+
+	/**
+	 * Wire the generation entry points.
+	 */
+	function initGeneration() {
+		$( document ).on( 'click', '.beplus-row-gen-btn', function ( e ) {
+			e.preventDefault();
+			var id = parseInt( $( this ).data( 'attachment-id' ), 10 );
+			if ( id > 0 ) {
+				startGeneration( [ id ], true );
+			}
+		} );
+
+		$( '#btn-generate-selected' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			startGeneration( collectIds( '.beplus-row-check:checked' ), false );
+		} );
+
+		$( '#btn-generate-all' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			startGenerationAll();
+		} );
+
+		$( '#btn-cancel-generating' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			state.cancelled = true;
+		} );
+
+		// Enable "Save" only when the generated text differs from what was stored.
+		$( document ).on( 'input', '.beplus-gen-alt', function () {
+			var $ta = $( this );
+			var saved = $ta.data( 'saved' ) || '';
+			var $saveBtn = $ta.closest( 'tr' ).find( '.beplus-row-save-btn' );
+
+			$saveBtn.toggle( $ta.val().trim() !== String( saved ).trim() );
+		} );
+
+		$( document ).on( 'click', '.beplus-row-save-btn', function ( e ) {
+			e.preventDefault();
+
+			var $btn = $( this );
+			var id = parseInt( $btn.data( 'attachment-id' ), 10 );
+			var $ta = $( '#item-row-' + id ).find( '.beplus-gen-alt' );
+			var alt = $ta.val();
+
+			if ( ! alt || ! alt.trim() ) {
+				return;
+			}
+
+			$btn.prop( 'disabled', true ).text( beplusAltText.i18n.saving );
+
+			$.ajax( {
+				url: beplusAltText.restUrl + 'batch/apply-single',
+				method: 'POST',
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+				},
+				data: JSON.stringify( {
+					attachment_id: id,
+					alt_text: alt
+				} ),
+				contentType: 'application/json; charset=utf-8',
+				dataType: 'json'
+			} )
+				.done( function ( response ) {
+					if ( response && response.success ) {
+						$ta.data( 'saved', alt );
+						state.statuses[ id ] = 'saved';
+						$( '#item-row-' + id ).find( '.beplus-col-status' ).html( '<span class="beplus-badge beplus-badge-success">' + esc( beplusAltText.i18n.saved ) + '</span>' );
+						$btn.hide();
+					} else {
+						showError( beplusAltText.i18n.saveFailed || beplusAltText.i18n.requestFailed );
+					}
+				} )
+				.fail( function () {
+					showError( beplusAltText.i18n.saveFailed || beplusAltText.i18n.requestFailed );
+				} )
+				.always( function () {
+					$btn.prop( 'disabled', false ).text( beplusAltText.i18n.save );
+				} );
+		} );
+	}
+
+	/**
+	 * Refuse to start a run when the provider has no API key.
+	 *
+	 * The server also refuses, but stopping here means the user gets one clear
+	 * message with a settings link instead of a page full of failed rows.
+	 *
+	 * @return {boolean} True when generation can proceed.
+	 */
+	function providerReady() {
+		var info = beplusAltText.provider || {};
+
+		if ( false !== info.configured ) {
+			return true;
+		}
+
+		var message = ( beplusAltText.i18n.providerNotConfigured || 'The selected AI provider is not configured.' )
+			.replace( '%s', info.name || info.id || '' );
+
+		showError( message, beplusAltText.i18n.addApiKey || 'Add its API key in Settings → API Providers.' );
+
+		return false;
+	}
+
+	/**
+	 * Prepare the shared run state and the UI chrome.
+	 *
+	 * @param {number} total Number of images in this run.
+	 * @param {boolean} singleRow Whether this run was started from a row button.
+	 */
+	function beginRun( total, singleRow ) {
+		state.running = true;
+		state.cancelled = false;
+		state.queue = [];
+		state.total = total;
+		state.done = 0;
+		state.startTime = Date.now();
+		state.snapshotDone = false;
+		state.singleRow = !! singleRow;
+		state.singleRowId = 0;
+		state.allOut = false;
+		state.cursor = null;
+		state.cursorDone = false;
+		state.runningChunk = false;
+		state.successCount = 0;
+		state.errorCount = 0;
+		state.consecutiveErrors = 0;
+		state.stopReason = '';
+
+		if ( ! state.singleRow ) {
+			$( '#progress-container' ).slideDown();
+			$( '#btn-cancel-generating' ).show();
+			$( '#btn-generate-all, #btn-generate-selected' ).prop( 'disabled', true );
+			updateProgress();
+		}
+	}
+
+	/**
+	 * Run generation for an explicit list of attachments.
+	 *
+	 * @param {Array}   ids       Attachment IDs.
+	 * @param {boolean} singleRow Whether this run was started from a row button.
+	 */
+	function startGeneration( ids, singleRow ) {
+		if ( state.running ) {
+			return;
+		}
+
+		if ( ! providerReady() ) {
+			return;
+		}
+
+		if ( ! ids || ids.length === 0 ) {
+			showError( beplusAltText.i18n.pickImages );
+			return;
+		}
+
+		beginRun( ids.length, singleRow && ids.length === 1 );
+		state.singleRowId = state.singleRow ? ids[ 0 ] : 0;
+		state.queue = ids.slice();
+
+		if ( state.singleRow ) {
+			$( '#item-row-' + state.singleRowId ).find( '.beplus-col-gen' ).addClass( 'is-loading' );
+			$( '#item-row-' + state.singleRowId ).find( '.beplus-row-gen-btn, .beplus-row-save-btn' ).prop( 'disabled', true );
+		}
+
+		runChunk( true );
+	}
+
+	/**
+	 * Run the whole current filter through the ID cursor.
+	 */
+	function startGenerationAll() {
+		if ( state.running ) {
+			return;
+		}
+
+		if ( ! providerReady() ) {
+			return;
+		}
+
+		if ( ! state.libraryTotal ) {
+			showError( beplusAltText.i18n.noImages );
+			return;
+		}
+
+		beginRun( state.libraryTotal, false );
+		state.allOut = true;
+
+		$( '#progress-current-info' ).html(
+			'<span class="spinner is-active" style="float:none;margin:0 4px;"></span> ' +
+			esc( beplusAltText.i18n.preparingSnapshot )
+		);
+
+		// One snapshot for the whole filtered set; the browser never has to hold
+		// every ID, so a 10 000-image library still costs one request.
+		$.ajax( {
+			url: beplusAltText.restUrl + 'media/snapshot',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( filterPayload() ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				if ( ! response || ! response.success ) {
+					finishGeneration( ( response && response.error ) || beplusAltText.i18n.requestFailed );
+					return;
+				}
+
+				state.snapshotDone = true;
+				state.cursor = null;
+				state.cursorDone = false;
+				loadCursorChunk();
+			} )
+			.fail( function () {
+				finishGeneration( beplusAltText.i18n.requestFailed );
+			} );
+	}
+
+	/**
+	 * Fetch the next ID window for "Generate All" and queue it.
+	 */
+	function loadCursorChunk() {
+		if ( state.cancelled || state.cursorDone ) {
+			if ( state.cancelled ) {
+				finishGeneration( beplusAltText.i18n.cancelled );
+			} else if ( ! state.queue.length && ! state.runningChunk ) {
+				finishGeneration( beplusAltText.i18n.completed );
+			}
+			return;
+		}
+
+		$( '#progress-current-info' ).html(
+			'<span class="spinner is-active" style="float:none;margin:0 4px;"></span> ' +
+			esc( beplusAltText.i18n.generating )
+		);
+
+		$.ajax( {
+			url: beplusAltText.restUrl + 'media/ids',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( $.extend( filterPayload(), {
+				cursor: state.cursor || {},
+				limit: 100
+			} ) ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				if ( ! response || ! response.success ) {
+					finishGeneration( beplusAltText.i18n.requestFailed );
+					return;
+				}
+
+				if ( response.cursor && response.cursor.id ) {
+					state.cursor = response.cursor;
+				}
+
+				state.cursorDone = !! response.done;
+
+				var ids = ( response.ids || [] ).map( function ( id ) {
+					return parseInt( id, 10 );
+				} ).filter( function ( id ) {
+					return id > 0;
+				} );
+
+				if ( ! ids.length ) {
+					if ( state.cursorDone ) {
+						finishGeneration( beplusAltText.i18n.completed );
+					} else {
+						loadCursorChunk();
+					}
+					return;
+				}
+
+				state.queue = ids;
+				runChunk( false );
+			} )
+			.fail( function () {
+				finishGeneration( beplusAltText.i18n.requestFailed );
+			} );
+	}
+
+	/**
+	 * Send the next chunk of the current run.
+	 *
+	 * @param {boolean} isFirst Whether this is the first chunk of the run.
+	 */
+	function runChunk( isFirst ) {
+		if ( state.cancelled ) {
+			finishGeneration( beplusAltText.i18n.cancelled );
+			return;
+		}
+
+		if ( state.stopReason ) {
+			state.unprocessed = state.queue.length;
+			state.queue = [];
+			finishGeneration( state.stopReason, 'error' );
+			return;
+		}
+
+		if ( state.queue.length === 0 ) {
+			if ( state.allOut && ! state.cursorDone ) {
+				loadCursorChunk();
+				return;
+			}
+
+			finishGeneration( beplusAltText.i18n.completed );
+			return;
+		}
+
+		state.runningChunk = true;
+
+		var chunk = state.queue.splice( 0, state.batchSize );
+
+		if ( ! state.singleRow ) {
+			$( '#progress-current-info' ).html(
+				'<span class="spinner is-active" style="float:none;margin:0 4px;"></span> ' +
+				esc( beplusAltText.i18n.generating ) + ' (' + chunk.length + ')'
+			);
+		}
+
+		var sendSnapshot = isFirst && ! state.snapshotDone;
+
+		$.ajax( {
+			url: beplusAltText.restUrl + 'batch/generate',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( {
+				attachment_ids: chunk,
+				is_first_batch: sendSnapshot,
+				all_target_ids: ( sendSnapshot && ! state.allOut ) ? chunk : [],
+				time_budget: 15
+			} ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				if ( ! response || ! response.success || ! Array.isArray( response.results ) ) {
+					var reason = ( response && response.error ) || beplusAltText.i18n.requestFailed;
+
+					// A configuration error returns no results at all: stop the run
+					// instead of burning one failed request per chunk.
+					if ( response && 'config' === response.error_kind ) {
+						state.stopReason = reason;
+						state.unprocessed = chunk.length;
+						finishGeneration( reason, 'error' );
+						return;
+					}
+
+					markRowsFailed( chunk, reason );
+					state.done += chunk.length;
+					updateProgress();
+					return;
+				}
+
+				var results = response.results;
+				var remaining = Array.isArray( response.remaining ) ? response.remaining : [];
+
+				// The server time-boxes each request and hands back what it did
+				// not reach; sending them again would loop forever.
+				if ( ! results.length ) {
+					markRowsFailed( chunk, beplusAltText.i18n.requestFailed );
+					state.done += chunk.length;
+					updateProgress();
+					return;
+				}
+
+				markRows( results );
+				state.done += results.length;
+
+				if ( remaining.length ) {
+					state.queue = remaining.concat( state.queue );
+				}
+
+				// The server stops a doomed run itself once failures pile up.
+				if ( response.stopped && ! state.stopReason ) {
+					state.stopReason = response.error || beplusAltText.i18n.configError;
+				}
+
+				// Judge the streak after the whole chunk: five failures followed by
+				// successes inside the same chunk must not abort the run.
+				if ( ! state.stopReason && state.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS ) {
+					state.stopReason = ( beplusAltText.i18n.tooManyErrors || 'Generation stopped after %s failed images in a row.' )
+						.replace( '%s', String( MAX_CONSECUTIVE_ERRORS ) );
+				}
+
+				updateProgress();
+
+				if ( state.stopReason ) {
+					state.unprocessed = state.queue.length;
+					state.queue = [];
+					finishGeneration( state.stopReason, 'error' );
+					return;
+				}
+			} )
+			.fail( function () {
+				markRowsFailed( chunk, beplusAltText.i18n.requestFailed );
+				state.done += chunk.length;
+				updateProgress();
+			} )
+			.always( function () {
+				state.runningChunk = false;
+
+				if ( state.cancelled ) {
+					finishGeneration( beplusAltText.i18n.cancelled );
+					return;
+				}
+
+				if ( state.stopReason ) {
+					return;
+				}
+
+				runChunk( false );
+			} );
+	}
+
+	/**
+	 * Apply result rows to the table.
+	 *
+	 * @param {Array} results Batch results.
+	 */
+	function markRows( results ) {
+		results.forEach( function ( item ) {
+			var id = parseInt( item.attachment_id, 10 );
+			var $row = $( '#item-row-' + id );
+
+			if ( 'success' === item.status ) {
+				state.successCount++;
+				state.consecutiveErrors = 0;
+				state.statuses[ id ] = 'saved';
+			} else if ( 'remaining' !== item.status ) {
+				state.errorCount++;
+				state.consecutiveErrors++;
+				state.statuses[ id ] = 'error';
+
+				// A configuration error means every remaining image would fail
+				// the same way; remember it so the run can stop.
+				if ( 'config' === item.error_kind && ! state.stopReason ) {
+					state.stopReason = item.error || beplusAltText.i18n.configError;
+				}
+
+
+			}
+
+			if ( ! $row.length ) {
+				return;
+			}
+
+			var $status = $row.find( '.beplus-col-status' );
+			var $textarea = $row.find( '.beplus-gen-alt' );
+			var $saveBtn = $row.find( '.beplus-row-save-btn' );
+
+			if ( 'success' === item.status && item.new_alt ) {
+				$textarea.val( item.new_alt ).prop( 'disabled', false ).data( 'saved', item.new_alt );
+				$saveBtn.hide().prop( 'disabled', false );
+
+				if ( item.flags && item.flags.length ) {
+					$status.html( '<span class="beplus-badge beplus-badge-warning" title="' + escAttr( item.flags.join( ', ' ) ) + '">' + esc( beplusAltText.i18n.saved ) + ' *</span>' );
+				} else {
+					$status.html( '<span class="beplus-badge beplus-badge-success">' + esc( beplusAltText.i18n.saved ) + '</span>' );
+				}
+
+				$row.find( '.beplus-row-gen-btn' )
+					.removeClass( 'button-primary' )
+					.find( '.beplus-btn-label' )
+					.text( beplusAltText.i18n.regenerate );
+			} else {
+				var errText = item.error ? String( item.error ) : '';
+				$status.html(
+					'<span class="beplus-badge beplus-badge-danger" title="' + escAttr( errText ) + '">' + esc( beplusAltText.i18n.error ) + '</span>' +
+					( errText ? '<span class="beplus-row-error">' + esc( errText.slice( 0, 160 ) ) + '</span>' : '' )
+				);
+				showError( beplusAltText.i18n.altFailed, item.title ? item.title + ' — ' + errText : errText );
+			}
+		} );
+	}
+
+	/**
+	 * Mark a chunk as failed.
+	 *
+	 * @param {Array}  ids   Attachment IDs.
+	 * @param {string} error Error message.
+	 */
+	function markRowsFailed( ids, error ) {
+		if ( error ) {
+			showError( beplusAltText.i18n.requestFailed, error );
+		}
+
+		ids.forEach( function ( id ) {
+			state.statuses[ parseInt( id, 10 ) ] = 'error';
+			state.errorCount++;
+			state.consecutiveErrors++;
+
+			if ( ! state.stopReason && state.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS ) {
+				state.stopReason = ( beplusAltText.i18n.tooManyErrors || 'Generation stopped after %s failed images in a row.' )
+					.replace( '%s', String( MAX_CONSECUTIVE_ERRORS ) );
+			}
+			$( '#item-row-' + id )
+				.find( '.beplus-col-status' )
+				.html( '<span class="beplus-badge beplus-badge-danger" title="' + escAttr( error ) + '">' + esc( beplusAltText.i18n.error ) + '</span>' );
+		} );
+	}
+
+	/**
+	 * Update the run monitor: percentage, bar, counters, speed and ETA.
+	 */
+	function updateProgress() {
+		var pct = state.total > 0 ? Math.min( 100, Math.round( ( state.done / state.total ) * 100 ) ) : 0;
+		var remaining = Math.max( 0, state.total - state.done );
+		var errors = 0;
+
+		Object.keys( state.statuses ).forEach( function ( key ) {
+			if ( 'error' === state.statuses[ key ] ) {
+				errors++;
+			}
+		} );
+
+		$( '#progress-percent' ).text( pct + '%' );
+		$( '#progress-counts' ).text( state.done.toLocaleString() + ' / ' + state.total.toLocaleString() );
+		$( '#progress-fill' ).css( 'width', pct + '%' );
+		$( '#progress-bar' ).attr( 'aria-valuenow', pct );
+		$( '#progress-done-count' ).text( state.done.toLocaleString() );
+		$( '#progress-success-count' ).text( state.successCount.toLocaleString() );
+		$( '#progress-remaining-count' ).text( remaining.toLocaleString() );
+		$( '#progress-error-count' ).text( errors.toLocaleString() );
+		$( '#progress-error-count' ).closest( '.beplus-progress-stat' ).toggleClass( 'is-active', errors > 0 );
+		$( '#progress-success-count' ).closest( '.beplus-progress-stat' ).toggleClass( 'is-active', state.successCount > 0 );
+
+		// The bar must not look "done and healthy" when nothing succeeded.
+		var $bar = $( '#progress-bar' );
+		var allFailed = errors > 0 && state.successCount === 0 && state.done > 0;
+		var someFailed = errors > 0 && ! allFailed;
+
+		$bar.toggleClass( 'is-all-failed', allFailed ).toggleClass( 'is-partial-failed', someFailed );
+
+		if ( state.done > 0 && remaining > 0 ) {
+			var elapsed = ( Date.now() - state.startTime ) / 1000;
+			var speed = state.done / elapsed;
+			var seconds = Math.round( remaining / ( speed || 1 ) );
+
+			$( '#progress-speed' ).text( speed.toFixed( 1 ) + '/s' );
+			$( '#progress-eta' ).text( formatDuration( seconds ) );
+		} else if ( remaining === 0 ) {
+			$( '#progress-eta' ).text( formatDuration( 0 ) );
+		}
+	}
+
+	/**
+	 * Human-readable duration.
+	 *
+	 * @param {number} seconds Seconds.
+	 * @return {string} e.g. "1m 05s".
+	 */
+	function formatDuration( seconds ) {
+		seconds = Math.max( 0, Math.round( seconds ) );
+
+		if ( seconds < 60 ) {
+			return seconds + 's';
+		}
+
+		var mins = Math.floor( seconds / 60 );
+		var secs = seconds % 60;
+
+		if ( mins < 60 ) {
+			return mins + 'm ' + ( secs < 10 ? '0' : '' ) + secs + 's';
+		}
+
+		var hours = Math.floor( mins / 60 );
+		return hours + 'h ' + ( mins % 60 ) + 'm';
+	}
+
+	/**
+	 * Floating error notifications, top-right.
+	 *
+	 * Errors persist until the user dismisses them — an alert() that steals
+	 * focus and blocks the run is worse than a panel that stays visible.
+	 *
+	 * @param {string} message   Message to show.
+	 * @param {string} detail    Optional technical detail (shown smaller).
+	 */
+	function showError( message, detail ) {
+		var $stack = $( '#beplus-toast-stack' );
+
+		if ( ! $stack.length ) {
+			$stack = $( '<div id="beplus-toast-stack" class="beplus-toast-stack" role="log" aria-live="assertive" aria-atomic="false"></div>' );
+			$( 'body' ).append( $stack );
+		}
+
+		// Collapse repeats of the same message into a counter.
+		var key = String( message );
+		var $existing = $stack.find( '.beplus-toast' ).filter( function () {
+			return $( this ).data( 'key' ) === key;
+		} ).first();
+
+		if ( $existing.length ) {
+			var count = ( parseInt( $existing.data( 'count' ), 10 ) || 1 ) + 1;
+			$existing.data( 'count', count );
+			$existing.find( '.beplus-toast__count' ).text( '×' + count ).show();
+			return;
+		}
+
+		var $toast = $( '<div class="beplus-toast beplus-toast--error" role="alert"></div>' );
+		$toast.data( { key: key, count: 1 } );
+
+		var $head = $( '<div class="beplus-toast__head"></div>' );
+		$head.append( $( '<span class="beplus-toast__icon" aria-hidden="true">!</span>' ) );
+		$head.append( $( '<span class="beplus-toast__title"></span>' ).text( message ) );
+		$head.append( $( '<span class="beplus-toast__count" style="display:none"></span>' ) );
+
+		var $close = $( '<button type="button" class="beplus-toast__close" aria-label="' + escAttr( beplusAltText.i18n.dismiss || 'Dismiss' ) + '">&times;</button>' );
+		$close.on( 'click', function () {
+			$toast.addClass( 'is-leaving' );
+			window.setTimeout( function () {
+				$toast.remove();
+			}, 160 );
+		} );
+		$head.append( $close );
+
+		$toast.append( $head );
+
+		if ( detail ) {
+			$toast.append( $( '<div class="beplus-toast__detail"></div>' ).text( String( detail ).slice( 0, 400 ) ) );
+		}
+
+		$stack.append( $toast );
+	}
+
+	/**
+	 * Reset UI after a run finishes.
+	 *
+	 * @param {string} message Final message.
+	 */
+	function finishGeneration( message, kind ) {
+		state.running = false;
+		state.cancelled = false;
+		state.queue = [];
+		state.allOut = false;
+		state.runningChunk = false;
+
+		$( '.beplus-col-gen.is-loading' ).removeClass( 'is-loading' );
+		$( '.beplus-row-gen-btn, .beplus-row-save-btn' ).prop( 'disabled', false );
+
+		$( '#btn-cancel-generating' ).hide();
+		$( '#btn-generate-all' ).prop( 'disabled', false );
+		updateSelectionCount();
+
+		if ( state.singleRow ) {
+			state.singleRow = false;
+			state.singleRowId = 0;
+			updateProgress();
+			return;
+		}
+
+		// Summarise what actually happened instead of echoing the caller's label.
+		var failed = state.errorCount;
+		var ok = state.successCount;
+		var skipped = Math.max( 0, state.total - state.done );
+		var label;
+		var tone;
+
+		if ( 'error' === kind || state.stopReason ) {
+			label = state.stopReason || message;
+			tone = 'error';
+		} else if ( failed > 0 && ok > 0 ) {
+			label = ( beplusAltText.i18n.finishedMixed || 'Finished: %1$s succeeded, %2$s failed.' )
+				.replace( '%1$s', ok.toLocaleString() )
+				.replace( '%2$s', failed.toLocaleString() );
+			tone = 'warning';
+		} else if ( failed > 0 && 0 === ok ) {
+			label = ( beplusAltText.i18n.finishedFailed || 'Nothing was generated: %s images failed.' )
+				.replace( '%s', failed.toLocaleString() );
+			tone = 'error';
+		} else {
+			label = ( beplusAltText.i18n.finishedOk || 'All images generated.' )
+				.replace( '%s', ok.toLocaleString() );
+			tone = 'success';
+		}
+
+		if ( skipped > 0 && 'error' !== tone ) {
+			label += ' ' + ( beplusAltText.i18n.skipped || '%s images were not processed.' ).replace( '%s', skipped.toLocaleString() );
+		}
+
+		if ( state.stopReason && skipped > 0 ) {
+			label += ' ' + ( beplusAltText.i18n.notProcessed || '%s images were not processed.' ).replace( '%s', skipped.toLocaleString() );
+		}
+
+		$( '#progress-current-info' )
+			.html( '<strong class="beplus-progress-done is-' + tone + '">' + esc( label ) + '</strong>' );
+
+		updateProgress();
+	}
+
+	/**
+	 * Quick generate button in the Media Library column.
+	 */
+	function initQuickButtons() {
+		$( document ).on( 'click', '.beplus-quick-gen-btn', function ( e ) {
+			e.preventDefault();
+
+			var $btn = $( this );
+			var attachId = parseInt( $btn.data( 'attachment-id' ), 10 );
+			var $col = $( '#beplus-col-' + attachId );
+
+			$btn.prop( 'disabled', true ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.generating );
+
+			$.ajax( {
+				url: beplusAltText.restUrl + 'batch/generate',
+				method: 'POST',
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+				},
+				data: JSON.stringify( {
+					attachment_ids: [ attachId ],
+					is_first_batch: true,
+					all_target_ids: [ attachId ]
+				} ),
+				contentType: 'application/json; charset=utf-8',
+				dataType: 'json'
+			} )
+				.done( function ( response ) {
+					if ( response && response.success && response.results && response.results[ 0 ] ) {
+						var res = response.results[ 0 ];
+						if ( 'success' === res.status ) {
+							$col.html( '<span class="beplus-alt-preview">' + esc( res.new_alt ) + '</span><br><span class="beplus-badge beplus-badge-success">' + esc( beplusAltText.i18n.updated ) + '</span>' );
+						} else {
+							showError( beplusAltText.i18n.altFailed, res.error );
+							$btn.prop( 'disabled', false ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.generateAiAlt );
+						}
+					}
+				} )
+				.fail( function () {
+					showError( beplusAltText.i18n.altFailed );
+					$btn.prop( 'disabled', false ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.generateAiAlt );
+				} );
+		} );
+	}
+
+	/**
+	 * Clear attachment alt text matching the current filter. Off production only.
+	 */
+	function initClearAlt() {
+		$( '#btn-clear-alt' ).on( 'click', function ( e ) {
+			e.preventDefault();
+
+			if ( state.running ) {
+				showError( beplusAltText.i18n.waitForScan );
+				return;
+			}
+
+			if ( ! window.confirm( beplusAltText.i18n.confirmClearAlt ) ) {
+				return;
+			}
+
+			if ( ! window.confirm( beplusAltText.i18n.confirmClearAltAgain ) ) {
+				return;
+			}
+
+			var $btn = $( this );
+			$btn.prop( 'disabled', true );
+
+			$.ajax( {
+				url: beplusAltText.restUrl + 'media/clear-alt',
+				method: 'POST',
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+				},
+				data: JSON.stringify( filterPayload() ),
+				contentType: 'application/json; charset=utf-8',
+				dataType: 'json'
+			} )
+				.done( function ( response ) {
+					if ( ! response || ! response.success ) {
+						showError( beplusAltText.i18n.requestFailed );
+						return;
+					}
+
+					showError( beplusAltText.i18n.clearedAlt + ' (' + ( response.cleared || 0 ) + ')' );
+					state.statuses = {};
+					loadPage( 1, { pushUrl: false } );
+				} )
+				.fail( function ( jqXHR ) {
+					var err = ( jqXHR.responseJSON && jqXHR.responseJSON.message ) ? jqXHR.responseJSON.message : beplusAltText.i18n.requestFailed;
+					showError( err );
+				} )
+				.always( function () {
+					$btn.prop( 'disabled', false );
+				} );
+		} );
+	}
+
+	/**
+	 * Add a "Generate alt text" button under the Alternative Text field.
+	 *
+	 * Covers the Media Library grid modal (`.setting.alt-text` inside the
+	 * details sidebar) and the single attachment edit screen (`#attachment_alt`).
+	 */
+	function initMediaAltButtons() {
+		injectEditPageButton();
+		observeMediaModal();
+
+		$( document ).on( 'click', '.beplus-media-gen-btn', function ( e ) {
+			e.preventDefault();
+			generateForMediaField( $( this ) );
+		} );
+	}
+
+	/**
+	 * Markup for the injected button + status line.
+	 *
+	 * @return {string} HTML.
+	 */
+	function mediaGenButton() {
+		return '<div class="beplus-media-gen">' +
+			'<button type="button" class="button beplus-media-gen-btn">' +
+				rowIcon() +
+				'<span class="beplus-btn-label">' + esc( beplusAltText.i18n.generateAlt ) + '</span>' +
+			'</button>' +
+			'<span class="beplus-media-gen__status" aria-live="polite"></span>' +
+			'</div>';
+	}
+
+	/**
+	 * Attachment edit screen: append the button right under the alt textarea.
+	 */
+	function injectEditPageButton() {
+		var $alt = $( '#attachment_alt' );
+
+		if ( ! $alt.length ) {
+			return;
+		}
+
+		var $field = $alt.closest( '.attachment-alt-text' );
+		var $target = $field.length ? $field : $alt;
+
+		if ( $target.next( '.beplus-media-gen' ).length ) {
+			return;
+		}
+
+		$target.after( mediaGenButton() );
+	}
+
+	/**
+	 * Media modal: the details sidebar is re-rendered on every selection, so
+	 * watch the DOM and re-inject when needed. No-op when no modal is open.
+	 */
+	function observeMediaModal() {
+		if ( typeof window.MutationObserver !== 'function' ) {
+			return;
+		}
+
+		var scheduled = false;
+
+		function schedule() {
+			if ( scheduled ) {
+				return;
+			}
+
+			scheduled = true;
+			window.setTimeout( function () {
+				scheduled = false;
+				injectModalButton();
+			}, 30 );
+		}
+
+		var observer = new window.MutationObserver( schedule );
+		observer.observe( document.body, { childList: true, subtree: true } );
+
+		// Fallback for frames that render without a body mutation we can see.
+		$( document ).on( 'click', '.media-modal', schedule );
+
+		// Cover a modal that is already in the DOM when the page finishes loading.
+		injectModalButton();
+	}
+
+	/**
+	 * Insert the button under the modal's alt textarea, one per details view.
+	 */
+	function injectModalButton() {
+		if ( ! document.querySelector( '.media-modal' ) ) {
+			return;
+		}
+
+		// The two-column details view is rooted at `.attachment-media-view` and the
+		// older one at `.attachment-details`, so match the field itself instead of
+		// an ancestor.
+		$( '.media-modal .setting.alt-text' ).each( function () {
+			var $setting = $( this );
+
+			if ( $setting.next( '.beplus-media-gen' ).length ) {
+				return;
+			}
+
+			$setting.after( mediaGenButton() );
+		} );
+	}
+
+	/**
+	 * Resolve the attachment ID for an injected button.
+	 *
+	 * @param {jQuery} $wrap Button wrapper.
+	 * @return {number} Attachment ID, or 0.
+	 */
+	function mediaAttachmentId( $wrap ) {
+		var $holder = $wrap.closest( '[data-id]' );
+		var id = $holder.length ? parseInt( $holder.attr( 'data-id' ), 10 ) : 0;
+
+		if ( id > 0 ) {
+			return id;
+		}
+
+		if ( $wrap.closest( '.media-modal' ).length ) {
+			// The details sidebar has no data-id of its own: ask the media frame,
+			// then the selected grid item. Never fall back to #post_ID here — that
+			// is the post being edited, not the attachment in the modal.
+			if ( window.wp && wp.media && wp.media.frame ) {
+				var mediaState = wp.media.frame.state && wp.media.frame.state();
+				var selection = mediaState && mediaState.get ? mediaState.get( 'selection' ) : null;
+				var model = selection && selection.first ? selection.first() : null;
+
+				if ( model && model.id ) {
+					return parseInt( model.id, 10 );
+				}
+			}
+
+			var $selected = $( '.media-modal li.attachment.selected' ).first();
+			id = parseInt( $selected.attr( 'data-id' ), 10 );
+
+			return id > 0 ? id : 0;
+		}
+
+		var postId = parseInt( $( '#post_ID' ).val(), 10 );
+
+		if ( postId > 0 ) {
+			return postId;
+		}
+
+		var match = /postid-(\d+)/.exec( document.body.className );
+
+		return match ? parseInt( match[ 1 ], 10 ) : 0;
+	}
+
+	/**
+	 * Generate alt text for one attachment and write it into the field.
+	 *
+	 * @param {jQuery} $btn Clicked button.
+	 */
+	function generateForMediaField( $btn ) {
+		if ( $btn.prop( 'disabled' ) ) {
+			return;
+		}
+
+		var $wrap = $btn.closest( '.beplus-media-gen' );
+		var $status = $wrap.find( '.beplus-media-gen__status' );
+		var id = mediaAttachmentId( $wrap );
+
+		if ( ! id ) {
+			$status.addClass( 'is-error' ).text( beplusAltText.i18n.altFailed );
+			return;
+		}
+
+		$btn.prop( 'disabled', true );
+		$status.removeClass( 'is-error' ).text( beplusAltText.i18n.generatingAlt );
+
+		$.ajax( {
+			url: beplusAltText.restUrl + 'batch/generate',
+			method: 'POST',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+			},
+			data: JSON.stringify( {
+				attachment_ids: [ id ],
+				is_first_batch: true,
+				all_target_ids: [ id ],
+				time_budget: 15
+			} ),
+			contentType: 'application/json; charset=utf-8',
+			dataType: 'json'
+		} )
+			.done( function ( response ) {
+				var item = response && response.results ? response.results[ 0 ] : null;
+
+				if ( item && 'success' === item.status && item.new_alt ) {
+					applyMediaAlt( $wrap, item.new_alt );
+					$status.removeClass( 'is-error' ).text( beplusAltText.i18n.altGenerated );
+				} else {
+					$status
+						.addClass( 'is-error' )
+						.text( ( item && item.error ) ? String( item.error ).slice( 0, 160 ) : beplusAltText.i18n.altFailed );
+				}
+			} )
+			.fail( function () {
+				$status.addClass( 'is-error' ).text( beplusAltText.i18n.altFailed );
+			} )
+			.always( function () {
+				$btn.prop( 'disabled', false );
+			} );
+	}
+
+	/**
+	 * Write the generated text into the alt field.
+	 *
+	 * The modal field is bound to the media model through `data-setting`, so
+	 * `change` keeps "Save" from writing the old value back.
+	 *
+	 * @param {jQuery} $wrap Button wrapper.
+	 * @param {string} alt   Generated alt text.
+	 */
+	function applyMediaAlt( $wrap, alt ) {
+		var inModal = $wrap.closest( '.media-modal' ).length > 0;
+		var $alt = inModal
+			? $( '.media-modal .setting.alt-text textarea' ).first()
+			: $( '#attachment_alt' );
+
+		if ( ! $alt.length ) {
+			return;
+		}
+
+		$alt.val( alt ).trigger( 'input' );
+
+		if ( inModal ) {
+			$alt.trigger( 'change' );
+		}
+	}
+
+} )( jQuery );
+
+/******/ })()
+;
+//# sourceMappingURL=bulk-generator.js.map

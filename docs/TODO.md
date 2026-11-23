@@ -2,35 +2,41 @@
 
 ## Open correctness issues
 
-_None open as of 2026-11-19._ New findings are added here only after they are
+_None open as of 2026-11-20._ New findings are added here only after they are
 reproduced (bootstrap script / REST call / DB query), not from reading code alone.
 
 ## Open quality work
 
-- [ ] Discovery reads builder meta with leading-wildcard `LIKE` queries. Correct but slow
-      on very large `postmeta` tables; consider a dedicated index or row-count budget later.
-- [ ] Offloaded or renamed uploads (CDN rewrite without `_wp_attached_file` parity) may not
-      resolve. They are counted as unresolved URLs, not silently dropped.
-- [ ] Builder-baked `alt=""` inside saved markup is reported, not rewritten (see D-023).
-      A future read-only report could list those files/templates.
-- [ ] Loopback-blocked hosts cannot run the rendered-HTML pass. A warning is shown and DB
-      discovery still runs; the remaining work is detecting the block earlier in the UI
-      setting flow.
+- [ ] Page jumps still use SQL `OFFSET`. Fine at 500 rows/page, but on libraries above
+      ~100k images a search filter plus a deep page can be slow. A keyset page mode
+      (`after_id` + `before_id`) would remove it; the cursor API already proves the pattern.
+- [ ] The media browser cannot filter to "images actually used on the site". Removing the
+      scopes means unused uploads are listed too; a read-only "unused" marker would help
+      large libraries without bringing the old scope machinery back.
+- [ ] Search matches attachment title, file name, featured-image post title and parent
+      title. Builder-stored references (Elementor/ACF JSON) are not searched.
 
-- [ ] Run PHPCS/WPCS in a reproducible environment (`vendor/` must be installed via
-      `composer install`; the plugin itself never requires it at runtime).
+- [ ] Cleared the PHPCS blocker: `composer install` + `composer run lint` now work, and
+      `bin/` is excluded in `phpcs.xml`. **131 errors / 173 warnings remain in 44 files,
+      all pre-existing** (mostly missing docblocks and short ternaries); 171 are
+      auto-fixable with `composer run lint:fix`. Run it in a dedicated pass so the diff
+      stays reviewable. New files must be clean.
 - [ ] Add automated coverage: PHPUnit for `RuleValidator`, `PromptBuilder`,
-      `Scanner::scan`, `SettingsRegistry::sanitize_settings`; a REST smoke test for
-      `scan → generate (mocked provider)`.
+      `MediaQuery` (paging/filters/cursor), `SettingsRegistry::sanitize_settings`; a REST
+      smoke test for `media/query → generate (mocked provider)`.
 - [ ] Optional: let the user set the request time budget. It is fixed at 15 s in
       `bulk-generator.js` (server cap 45 s); slow hosts may want a number they can lower.
+- [ ] Bulk "Generate All" over a filtered set of 5 000+ images still takes hours (browser
+      time-boxing, D-027). Throughput, not paging, is the remaining bottleneck.
 - [ ] CSV export of a completed run.
 - [ ] Per-image rollback from the Backups UI.
 - [ ] WordPress.org Plugin Check pass and screenshot set.
+- [ ] `bin/build-zip.sh` builds the distribution zip from `.distignore` (version read
+      from the plugin header). Run `npm run build` first; the script does not build.
 
 ## Known environment notes (NOT plugin bugs)
 
-- The Local site's MySQL socket path is machine-specific; see `AGENTS.md` §3.5.
+- The Local site's MySQL socket path is machine-specific; see `AGENTS.md` §2.5.
   A wrong socket looks like "Error establishing a database connection".
 - `npm run dev` (watcher) rewrites compiled assets as development builds. If the
   committed `admin/*` bundles look unminified, run `npm run build` before release.
@@ -39,6 +45,29 @@ reproduced (bootstrap script / REST call / DB query), not from reading code alon
   discovery uses the direct API or the static fallback.
 
 ## Completed recently
+
+### 2026-11-20
+
+- [x] **Five failures in a row stop the run.** Enforced server-side (`stopped: true`) and
+      client-side; a success resets the streak, and the check runs per chunk, not per image.
+- [x] **Honest run results.** A failed image is `status: error` (missing key, empty text after
+      rules, failed meta write); the monitor shows Succeeded/Errors, the bar turns orange/red,
+      and the final message is a real summary. A config error stops the whole run before any
+      request is sent. D-032.
+
+- [x] **Run monitor + error toasts.** Progress bar restored with done/remaining/speed/ETA/error
+      counters; generation errors show as persistent top-right toasts instead of `alert()`.
+- [x] **Backups: view a snapshot.** `POST /backups/read` + a "View file" button per row.
+- [x] **`vintage` preset removed.** Default and only non-custom preset is `ecommerce`;
+      stored `vintage` values are migrated on boot.
+- [x] **SCSS split.** `admin.scss` is now an entry importing four partials.
+
+- [x] **Scan replaced by a paginated AJAX media browser.** `/media/query` (page, search,
+      missing-only, name/date sort, 25–500 per page), `/media/ids` (ID cursor for
+      Generate All), `/media/snapshot`, `/media/clear-alt`. New `Engine\MediaQuery` and
+      `ContextEnricher::bulk_hints()`; `Scanner`, `ContentDiscovery`, `AttachmentResolver`
+      and `ScanController` deleted. Page cost is 6–12 queries regardless of library size.
+      See D-031.
 
 ### 2026-11-19
 

@@ -10,6 +10,7 @@ namespace BeplusAiImageAltTextGenerator\REST;
 
 use BeplusAiImageAltTextGenerator\Batch\BatchProcessor;
 use BeplusAiImageAltTextGenerator\Batch\RateLimiter;
+use BeplusAiImageAltTextGenerator\Providers\ProviderRegistry;
 use BeplusAiImageAltTextGenerator\Storage\BackupManager;
 use BeplusAiImageAltTextGenerator\Storage\MetaWriter;
 
@@ -19,7 +20,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class BatchController extends \WP_REST_Controller {
 
+	/**
+	 * Consecutive failures that abort the whole run.
+	 */
+	private const MAX_CONSECUTIVE_ERRORS = 5;
+
+	/**
+	 * REST namespace.
+	 *
+	 * @var string
+	 */
 	protected $namespace = 'beplus-ai-image-alt-text-generator/v1';
+
+	/**
+	 * Route base.
+	 *
+	 * @var string
+	 */
 	protected $rest_base = 'batch';
 
 	/**
@@ -120,6 +137,31 @@ class BatchController extends \WP_REST_Controller {
 			);
 		}
 
+		// Refuse to start a run that cannot possibly work. Without this, a missing
+		// API key produced one error per image plus a "success" progress bar.
+		$registry = beplus_ai_image_alt_text_generator_container()->get( ProviderRegistry::class );
+		$provider = $registry->get_active_provider();
+
+		if ( ! $provider || ! $provider->is_configured() ) {
+			$message = $provider
+				? sprintf(
+					/* translators: %s: provider name selected in Settings → API Providers */
+					__( 'The selected AI provider (%s) is not configured. Add its API key in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' ),
+					$provider->get_name()
+				)
+				: __( 'The selected AI provider does not exist. Pick one in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' );
+
+			return rest_ensure_response(
+				array(
+					'success'    => false,
+					'error'      => $message,
+					'error_kind' => 'config',
+					'results'    => array(),
+					'remaining'  => array(),
+				)
+			);
+		}
+
 		if ( $is_first ) {
 			$snapshot_ids = $total_ids ? array_values( array_filter( array_map( 'absint', $total_ids ) ) ) : $attachment_ids;
 			BackupManager::create_snapshot( $snapshot_ids, 'Alt text generation snapshot' );
@@ -139,13 +181,41 @@ class BatchController extends \WP_REST_Controller {
 		$remaining = array();
 
 		// Generation always persists; there is no dry-run mode.
+		$consecutive_errors = 0;
+
 		foreach ( $attachment_ids as $attachment_id ) {
 			if ( ! empty( $results ) && ( microtime( true ) - $started_at ) >= $budget ) {
 				$remaining[] = $attachment_id;
 				continue;
 			}
 
-			$results[] = BatchProcessor::process_single( $attachment_id, $settings, true );
+			$item      = BatchProcessor::process_single( $attachment_id, $settings, true );
+			$results[] = $item;
+
+			if ( 'success' === ( $item['status'] ?? '' ) ) {
+				$consecutive_errors = 0;
+			} else {
+				++$consecutive_errors;
+
+				// Five failures in a row means the run cannot succeed; stop
+				// instead of burning a request per remaining image.
+				if ( $consecutive_errors >= self::MAX_CONSECUTIVE_ERRORS ) {
+					return rest_ensure_response(
+						array(
+							'success'    => true,
+							'results'    => $results,
+							'remaining'  => array_slice( $attachment_ids, count( $results ) ),
+							'stopped'    => true,
+							'error_kind' => 'consecutive',
+							'error'      => sprintf(
+								/* translators: %d: number of consecutive failures */
+								__( 'Generation stopped after %d failed images in a row.', 'beplus-ai-image-alt-text-generator' ),
+								self::MAX_CONSECUTIVE_ERRORS
+							),
+						)
+					);
+				}
+			}
 
 			if ( $throttle_ms > 0 ) {
 				RateLimiter::throttle( $throttle_ms );

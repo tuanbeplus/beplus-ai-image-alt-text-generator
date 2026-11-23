@@ -29,7 +29,7 @@ class PromptRulesTab {
 		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Brand Rules & Presets', 'beplus-ai-image-alt-text-generator' ); ?></h2>
-				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'Prompt formula, length limit, and prohibited vocabulary. The vintage preset enforces trademark protections and kit-view formulas.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'Prompt formula, length limit, and prohibited vocabulary. The preset decides the tone of the generated alt text; the prohibited list is enforced after generation for every preset.', 'beplus-ai-image-alt-text-generator' ); ?></p>
 			</div>
 		<table class="form-table" role="presentation">
 			<tr>
@@ -38,9 +38,6 @@ class PromptRulesTab {
 				</th>
 				<td>
 					<select name="<?php echo esc_attr( $opt_key ); ?>[prompt_preset]" id="prompt_preset" class="regular-text">
-						<option value="vintage" <?php selected( $settings['prompt_preset'], 'vintage' ); ?>>
-							<?php esc_html_e( 'Vintage Football Shop (Strict Retro Kit Rules & View Formulas)', 'beplus-ai-image-alt-text-generator' ); ?>
-						</option>
 						<option value="ecommerce" <?php selected( $settings['prompt_preset'], 'ecommerce' ); ?>>
 							<?php esc_html_e( 'General E-Commerce (WooCommerce Products & Media)', 'beplus-ai-image-alt-text-generator' ); ?>
 						</option>
@@ -49,7 +46,7 @@ class PromptRulesTab {
 						</option>
 					</select>
 					<p class="description">
-						<?php esc_html_e( 'The Vintage Football Shop preset enforces strict trademark protections, kit view classification, and approved vocabulary.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'General E-Commerce writes a natural, descriptive product photo description. Choose Custom to supply your own system and user prompts.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>

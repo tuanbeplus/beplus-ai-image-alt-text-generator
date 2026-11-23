@@ -1,0 +1,51 @@
+// Design tokens.
+$beplus-primary: #007cba; // WordPress admin blue
+$beplus-primary-dark: #135e96;
+$beplus-success: #10b981;
+$beplus-warning: #f59e0b;
+$beplus-danger: #ef4444;
+$beplus-dark: #1e293b;
+$beplus-muted: #64748b;
+$beplus-border: #e2e8f0;
+$beplus-bg-card: #fff;
+$beplus-radius: 10px;
+$beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
+
+// Shared banner treatment for both page headers (generator + settings).
+// The artwork URL arrives as `--beplus-header-banner` from PHP; the gradient
+// on top keeps white text readable on the left and fades out over the
+// illustration on the right.
+@mixin beplus-header-banner {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	color: #fff;
+	background-color: #0a4f7d;
+	background-image:
+		linear-gradient(
+			96deg,
+			rgb(2 42 70 / 94%) 0%,
+			rgb(4 62 96 / 84%) 30%,
+			rgb(6 78 118 / 45%) 55%,
+			rgb(6 78 118 / 10%) 74%,
+			rgb(6 78 118 / 0%) 86%
+		),
+		var(--beplus-header-banner, linear-gradient(135deg, #007cba 0%, #135e96 100%));
+	background-position: center, right center;
+	background-size: cover, cover;
+	background-repeat: no-repeat;
+
+	@media (width <= 900px) {
+		// The artwork is 6:1; at this width `cover` would crop it into the
+		// heading, so fall back to the plain brand gradient.
+		background-image: linear-gradient(135deg, #007cba 0%, #135e96 100%);
+	}
+}
+
+// Inline SVG icons (includes/icons.php). One stroke family, currentColor.
+.beplus-icon {
+	display: inline-block;
+	flex: 0 0 auto;
+	vertical-align: middle;
+}

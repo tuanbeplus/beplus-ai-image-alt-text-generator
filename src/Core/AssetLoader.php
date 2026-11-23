@@ -8,6 +8,8 @@
 
 namespace BeplusAiImageAltTextGenerator\Core;
 
+use BeplusAiImageAltTextGenerator\Providers\ProviderRegistry;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -70,22 +72,36 @@ class AssetLoader extends AbstractModule {
 
 		$settings = beplus_ai_image_alt_text_generator_get_settings();
 
+		// Only a boolean: the browser must be able to refuse a doomed run without
+		// ever seeing the API key.
+		$beplus_registry = $this->container->get( ProviderRegistry::class );
+		$beplus_provider = $beplus_registry instanceof ProviderRegistry
+			? $beplus_registry->get_active_provider()
+			: null;
+		$beplus_ready     = $beplus_provider && $beplus_provider->is_configured();
+
 		// Never expose API keys to the browser; only non-sensitive values are localized.
 		$localized = array(
 			'restUrl'  => esc_url_raw( rest_url( 'beplus-ai-image-alt-text-generator/v1/' ) ),
 			'nonce'    => wp_create_nonce( 'wp_rest' ),
 			'settings' => array(
-				'batch_size'  => (int) ( $settings['batch_size'] ?? 10 ),
-				'throttle_ms' => (int) ( $settings['throttle_ms'] ?? 300 ),
-				'default_scope' => (string) ( $settings['default_scope'] ?? 'all_linked' ),
+				'batch_size'    => (int) ( $settings['batch_size'] ?? 10 ),
+				'throttle_ms'   => (int) ( $settings['throttle_ms'] ?? 300 ),
+				'images_per_page' => (int) ( $settings['images_per_page'] ?? 50 ),
+				'orderby'       => (string) ( $settings['orderby'] ?? 'date' ),
+				'order'         => (string) ( $settings['order'] ?? 'desc' ),
 				'missing_only'  => ! empty( $settings['missing_only'] ),
+			),
+			'provider' => array(
+				'id'          => $beplus_provider ? $beplus_provider->get_id() : '',
+				'name'        => $beplus_provider ? $beplus_provider->get_name() : '',
+				'configured'  => (bool) $beplus_ready,
+				'settingsUrl' => admin_url( 'admin.php?page=beplus-ai-image-alt-text-generator-settings&tab=providers' ),
 			),
 			'icons'    => array(
 				'sparkles' => beplus_ai_image_alt_text_generator_icon( 'sparkles' ),
 			),
 			'i18n'     => array(
-				'scanning'      => __( 'Scanning images...', 'beplus-ai-image-alt-text-generator' ),
-				'scanImages'    => __( 'Scan Images', 'beplus-ai-image-alt-text-generator' ),
 				'generating'    => __( 'Generating...', 'beplus-ai-image-alt-text-generator' ),
 				'completed'     => __( 'All images generated.', 'beplus-ai-image-alt-text-generator' ),
 				'cancelled'     => __( 'Generation stopped.', 'beplus-ai-image-alt-text-generator' ),
@@ -95,9 +111,8 @@ class AssetLoader extends AbstractModule {
 				'confirmDelete' => __( 'Are you sure you want to delete this backup snapshot?', 'beplus-ai-image-alt-text-generator' ),
 				'applySuccess'  => __( 'Applied successfully!', 'beplus-ai-image-alt-text-generator' ),
 				'requestFailed' => __( 'Request failed. Please try again.', 'beplus-ai-image-alt-text-generator' ),
-				'pickTarget'    => __( 'Select at least one post type or taxonomy first.', 'beplus-ai-image-alt-text-generator' ),
 				'pickImages'    => __( 'Select at least one image first.', 'beplus-ai-image-alt-text-generator' ),
-				'noImages'      => __( 'No images matched this scope.', 'beplus-ai-image-alt-text-generator' ),
+				'noImages'      => __( 'No images matched this filter.', 'beplus-ai-image-alt-text-generator' ),
 				'pending'       => __( 'Pending', 'beplus-ai-image-alt-text-generator' ),
 				'saved'         => __( 'Saved', 'beplus-ai-image-alt-text-generator' ),
 				'error'         => __( 'Error', 'beplus-ai-image-alt-text-generator' ),
@@ -112,20 +127,32 @@ class AssetLoader extends AbstractModule {
 				'logsRefreshed' => __( 'Log refreshed.', 'beplus-ai-image-alt-text-generator' ),
 				'logsCleared'   => __( 'Log cleared.', 'beplus-ai-image-alt-text-generator' ),
 				'confirmClearLogs' => __( 'Delete all log files? This cannot be undone.', 'beplus-ai-image-alt-text-generator' ),
-				'confirmClearAlt' => __( 'Delete alt text for every image in this scan? A snapshot is created first. Page content is not changed.', 'beplus-ai-image-alt-text-generator' ),
+				'confirmClearAlt' => __( 'Delete alt text for every image matching this filter? A snapshot is created first. Page content is not changed.', 'beplus-ai-image-alt-text-generator' ),
 				'confirmClearAltAgain' => __( 'This cannot be undone from the table. Confirm again to clear alt text.', 'beplus-ai-image-alt-text-generator' ),
 				'clearedAlt' => __( 'Alt text cleared.', 'beplus-ai-image-alt-text-generator' ),
-				'discovering' => __( 'Looking for images in content and builders…', 'beplus-ai-image-alt-text-generator' ),
-				'discoveryDone' => __( 'Scan finished.', 'beplus-ai-image-alt-text-generator' ),
-				'stopScan' => __( 'Stop scan', 'beplus-ai-image-alt-text-generator' ),
-				'resumeGeneration' => __( 'Continue generation', 'beplus-ai-image-alt-text-generator' ),
 				'generateAlt' => __( 'Generate alt text', 'beplus-ai-image-alt-text-generator' ),
 				'generatingAlt' => __( 'Generating alt text…', 'beplus-ai-image-alt-text-generator' ),
 				'altGenerated' => __( 'Alt text generated.', 'beplus-ai-image-alt-text-generator' ),
 				'altFailed' => __( 'Alt text generation failed.', 'beplus-ai-image-alt-text-generator' ),
-				'scanCapped' => __( 'Showing the first %d images of this scope (Max Images per Scan).', 'beplus-ai-image-alt-text-generator' ),
-				'waitForScan' => __( 'Wait for the scan to finish first.', 'beplus-ai-image-alt-text-generator' ),
-				'unresolvedUrls' => __( 'image URLs were not in the media library (theme files, hotlinks, or renamed CDN paths).', 'beplus-ai-image-alt-text-generator' ),
+				'waitForScan' => __( 'Wait for the current run to finish first.', 'beplus-ai-image-alt-text-generator' ),
+				'saveFailed' => __( 'Could not save the alt text.', 'beplus-ai-image-alt-text-generator' ),
+				'dismiss' => __( 'Dismiss', 'beplus-ai-image-alt-text-generator' ),
+				'backupView' => __( 'View file', 'beplus-ai-image-alt-text-generator' ),
+				'backupLoadFail' => __( 'Could not load this backup file.', 'beplus-ai-image-alt-text-generator' ),
+				'finishedOk' => __( 'All %s images generated.', 'beplus-ai-image-alt-text-generator' ),
+				'finishedMixed' => __( 'Finished: %1$s succeeded, %2$s failed.', 'beplus-ai-image-alt-text-generator' ),
+				'finishedFailed' => __( 'Nothing was generated: %s images failed.', 'beplus-ai-image-alt-text-generator' ),
+				'skipped' => __( '%s images were not processed.', 'beplus-ai-image-alt-text-generator' ),
+				'notProcessed' => __( '%s images were not processed.', 'beplus-ai-image-alt-text-generator' ),
+				'configError' => __( 'Generation stopped: the AI provider is not configured.', 'beplus-ai-image-alt-text-generator' ),
+				'providerNotConfigured' => __( '%s is not configured, so nothing was sent.', 'beplus-ai-image-alt-text-generator' ),
+				'addApiKey' => __( 'Add its API key in Settings → API Providers, then try again.', 'beplus-ai-image-alt-text-generator' ),
+				'tooManyErrors' => __( 'Generation stopped after %s failed images in a row.', 'beplus-ai-image-alt-text-generator' ),
+				'loading' => __( 'Loading images…', 'beplus-ai-image-alt-text-generator' ),
+				'preparingSnapshot' => __( 'Creating backup snapshot…', 'beplus-ai-image-alt-text-generator' ),
+				'showing' => __( 'Showing %1$s–%2$s of %3$s images', 'beplus-ai-image-alt-text-generator' ),
+				'goToPage' => __( 'Go to', 'beplus-ai-image-alt-text-generator' ),
+				'resumeHint' => __( 'With "Only images missing alt text" off, a reload restarts the whole list instead of continuing where it stopped.', 'beplus-ai-image-alt-text-generator' ),
 			),
 		);
 

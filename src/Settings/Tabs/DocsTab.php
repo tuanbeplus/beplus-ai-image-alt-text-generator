@@ -37,45 +37,33 @@ class DocsTab {
 
 			<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
-				<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Alt Text Formulas', 'beplus-ai-image-alt-text-generator' ); ?></h2>
-				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'The vintage preset inspects the image and applies one of these SEO formulas.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+				<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'What Good Alt Text Looks Like', 'beplus-ai-image-alt-text-generator' ); ?></h2>
+				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'The model describes what is visible in the image; the validator then enforces length and vocabulary.', 'beplus-ai-image-alt-text-generator' ); ?></p>
 			</div>
 
 			<div class="beplus-formula-grid">
 				<div class="beplus-formula-card">
-					<h4><?php esc_html_e( '1. Front View (Full Shirt)', 'beplus-ai-image-alt-text-generator' ); ?></h4>
-					<code>[Year/Season] [Club or Team] [Kit Type] retro football shirt - front view</code>
-					<p class="description"><em><?php esc_html_e( 'Example: 1993-95 Liverpool away retro football shirt - front view', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
+					<h4><?php esc_html_e( '1. Product Photo', 'beplus-ai-image-alt-text-generator' ); ?></h4>
+					<code>[Product name] in [colour or material] on [background]</code>
+					<p class="description"><em><?php esc_html_e( 'Example: Sage green insulated water bottle with a bamboo lid on a white background', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
 				</div>
 
 				<div class="beplus-formula-card">
-					<h4><?php esc_html_e( '2. Back View (With Player Nameset)', 'beplus-ai-image-alt-text-generator' ); ?></h4>
-					<code>[Year/Season] [Club or Team] [Kit Type] retro shirt - back view with [Player Name] [Number]</code>
-					<p class="description"><em><?php esc_html_e( 'Example: 1998 France home retro kit - back view with Zidane 10', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
+					<h4><?php esc_html_e( '2. Detail / Close-up', 'beplus-ai-image-alt-text-generator' ); ?></h4>
+					<code>Close-up of [feature] on [product]</code>
+					<p class="description"><em><?php esc_html_e( 'Example: Close-up of the stitched collar on a charcoal polo shirt', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
 				</div>
 
 				<div class="beplus-formula-card">
-					<h4><?php esc_html_e( '3. Back View (Plain / No Nameset)', 'beplus-ai-image-alt-text-generator' ); ?></h4>
-					<code>[Year/Season] [Club or Team] [Kit Type] retro football jersey - plain back view</code>
-					<p class="description"><em><?php esc_html_e( 'Example: 1978 Argentina home retro kit - plain back view', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
+					<h4><?php esc_html_e( '3. Category or Banner Image', 'beplus-ai-image-alt-text-generator' ); ?></h4>
+					<code>[Category name] banner showing [contents]</code>
+					<p class="description"><em><?php esc_html_e( 'Example: Summer collection banner showing folded linen shirts in pastel colours', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
 				</div>
 
 				<div class="beplus-formula-card">
-					<h4><?php esc_html_e( '4. Close-up / Crest or Badge', 'beplus-ai-image-alt-text-generator' ); ?></h4>
-					<code>Close-up of [Club or Team] crest on [Year/Season] [Kit Type] retro football shirt</code>
-					<p class="description"><em><?php esc_html_e( 'Example: Close-up of embroidered Arsenal crest on 1991-93 bruised banana away shirt', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
-				</div>
-
-				<div class="beplus-formula-card">
-					<h4><?php esc_html_e( '5. Close-up / Sponsor, Collar, Material', 'beplus-ai-image-alt-text-generator' ); ?></h4>
-					<code>Detail of [Sponsor/Collar/Texture] on [Year/Season] [Club/Team] [Kit Type] classic jersey</code>
-					<p class="description"><em><?php esc_html_e( 'Example: Detail of Opel sponsor and collar on 1995-97 AC Milan home retro shirt', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
-				</div>
-
-				<div class="beplus-formula-card">
-					<h4><?php esc_html_e( '6. Category Hub Cards & Banners', 'beplus-ai-image-alt-text-generator' ); ?></h4>
-					<code>[Club/Nation/Legend Name] retro football shirts category banner</code>
-					<p class="description"><em><?php esc_html_e( 'Example: AC Milan retro football shirts category banner', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
+					<h4><?php esc_html_e( '4. Editorial / Content Image', 'beplus-ai-image-alt-text-generator' ); ?></h4>
+					<code>[Subject] [action] in [setting]</code>
+					<p class="description"><em><?php esc_html_e( 'Example: Model wearing a navy raincoat walking through a wet city street', 'beplus-ai-image-alt-text-generator' ); ?></em></p>
 				</div>
 			</div>
 			</div>
@@ -87,7 +75,7 @@ class DocsTab {
 			</div>
 			<ul class="beplus-checklist">
 				<li><strong><?php esc_html_e( 'Never use:', 'beplus-ai-image-alt-text-generator' ); ?></strong> authentic, official, original vintage, licensed, genuine, counterfeit, replica, fake.</li>
-				<li><strong><?php esc_html_e( 'Approved brand vocabulary:', 'beplus-ai-image-alt-text-generator' ); ?></strong> retro football shirt, classic football kit, vintage soccer jersey, retro kit.</li>
+				<li><strong><?php esc_html_e( 'Add your own:', 'beplus-ai-image-alt-text-generator' ); ?></strong> extra banned words can be set on the Rules &amp; Presets tab; they are stripped for every preset.</li>
 				<li><strong><?php esc_html_e( 'Length constraint:', 'beplus-ai-image-alt-text-generator' ); ?></strong> Keep between 70 and 130 characters.</li>
 				<li><strong><?php esc_html_e( 'Screen Reader Compliance:', 'beplus-ai-image-alt-text-generator' ); ?></strong> Do not prepend "Image of" or "Photo of" — screen readers announce images automatically.</li>
 			</ul>

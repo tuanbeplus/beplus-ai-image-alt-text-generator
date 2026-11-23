@@ -112,7 +112,7 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 ## D-012 — Scanning is a single pass
 
-**Status:** Active
+**Status:** Superseded by D-031 (the scan was removed on 2026-11-20)
 **Decision:** `Scanner::scan()` performs one target-building pass plus chunked meta lookups and returns stats, IDs and table rows together.
 
 **Why:** The earlier code ran the heavy scope query up to three times and capped statistics at 10 000 rows, which was wrong for the 13 000-image target site.
@@ -121,7 +121,7 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 ## D-016 — Advanced scope targets any post type / taxonomy
 
-**Status:** Active
+**Status:** Superseded by D-031 (scopes removed on 2026-11-20)
 **Decision:** The `advanced` scope scans featured images, parent attachments and term thumbnails for explicitly selected public post types and taxonomies; `product` additionally includes the gallery.
 
 **Why:** Merchants run images in CPTs (portfolio, brands, landing pages) that the fixed scopes do not cover.
@@ -148,7 +148,7 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 ## D-017 — Scan state is persisted per user
 
-**Status:** Active
+**Status:** Superseded by D-031 (scan state removed on 2026-11-20)
 **Decision:** After a scan (and after every generation chunk) the page saves `scope`, `missing_only`, advanced selections, stats, the attachment ID list and a status map to user meta `beplus_alt_text_scan_state`.
 
 **Why:** A 13k-image catalogue takes time to scan; a reload must not force a new scan.
@@ -176,7 +176,7 @@ Implementation decisions future maintainers should preserve or intentionally sup
 ## D-021 — Build timing
 
 **Status:** Active
-**Decision:** `npm run dev` runs during development; `npm run build` is a release step performed only on request.
+**Decision:** `npm run dev` runs during development; `npm run build` and any distribution zip are release steps performed **only on an explicit request**. Dev output (unminified + maps) is the expected state of the working tree.
 
 **Why:** The watcher writes unminified assets and source maps into tracked paths.
 
@@ -184,7 +184,7 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 ## D-023 — Discovery is layered and never rewrites page HTML
 
-**Status:** Active
+**Status:** Superseded by D-031 (discovery removed on 2026-11-20)
 **Decision:** A scan starts from attachment meta and then runs `Engine\ContentDiscovery` in bounded sub-phases: post content, builder/URL meta, ACF field references, term descriptions/meta, and optionally rendered HTML. Discovery only maps URLs/IDs to attachments. Page content, builder data and HTML are never modified. Builder-baked empty `alt=""` is reported through the unresolved count, not fixed.
 
 **Why:** A live builder site stores images outside `post_content`; reading only attachment meta misses them. Rewriting page HTML is destructive and builders regenerate it.
@@ -257,3 +257,48 @@ Implementation decisions future maintainers should preserve or intentionally sup
 **Why:** Dashicons mixed with plugin styling looked inconsistent and carried a font request for a handful of glyphs. Inline SVG scales cleanly, inherits the button text color (including the blue hover state) and keeps the generated buttons visually identical to the server-rendered ones.
 
 **Consequence:** Do not add `dashicons-*` classes to plugin markup; add the path to `includes/icons.php` and call the helper instead. `AdminMenu` passes a base64 data URI because `menu_icon` accepts one. JS must keep labels in `.beplus-btn-label` so swapping text never removes an icon.
+
+## D-031 — The generator browses the Media Library page by page
+
+**Status:** Active (supersedes D-012, D-016, D-017 and D-023)
+
+**Decision:** The generator page has no scan step. `POST /media/query` takes `page`, `per_page` (1–500, default from the `images_per_page` setting), `search`, `missing_only`, `orderby` (`title`|`date`) and `order`, and returns one page of rows plus `total`/`total_pages`/`from`/`to`. Row cost is bounded: one ID query, one hydrate query and three batched context queries, so a page costs the same on a 200-image and a 20 000-image library. `POST /media/ids` streams an ID cursor (`ID > after_id`, ascending) for "Generate All", `POST /media/snapshot` writes one backup for the whole filtered set, and `POST /media/clear-alt` replaces the scan-scoped clear.
+
+**Why:** The scan looked like the bottleneck but was not — it needed 8 queries and 5 ms. Row building was: `ContextEnricher::enrich()` costs ~6.1 queries per image (product featured image, gallery `LIKE`, term thumbnail, parent post, terms, attributes) and `get_the_title()` added one more per row because the scanner only returned IDs, so 500 rows meant ~3 070 queries. The old design also materialised the entire ID list before slicing to `max_scan_images`, persisted up to 20 000 IDs in user meta, and offered scopes whose discovery passes read builder meta with leading-wildcard `LIKE`s.
+
+**Consequence:** The table lists every image in the library, including unused ones; the `all_linked` / `wc_products` / `product_cats` / `pages` / `advanced` / `frontend` scopes and the rendered-HTML crawler are gone (deliberate, requested). Do not reintroduce a library-wide ID list, a scope select, or per-row `ContextEnricher::enrich()` — the table must use `bulk_hints()`, and `enrich()` stays for `BatchProcessor` where the prompt needs attributes. Resume after a reload relies on `missing_only`: generated images drop out of the filter, so the remaining list continues naturally; with the filter off the UI states that a reload restarts the list. `images_per_page` replaces `max_scan_images` and is migrated once in `Plugin::migrate_legacy_settings()`.
+
+
+## D-032 — A failed image is an error, never a silent success
+
+**Status:** Active
+
+**Decision:** `BatchProcessor::process_single()` returns `status: 'error'` (with `error_kind`) when (a) the provider is not configured, (b) the generated text is empty after `RuleValidator`, and (c) `MetaWriter` fails to write. `POST /batch/generate` refuses to start at all when the active provider has no key, returning `success: false, error_kind: 'config'` with zero results. The browser independently checks the localized `provider.configured` flag before sending anything.
+
+**Why:** A run with 50 failed images reported "100% · All images generated." with a green bar, because progress counted *processed* images and the completion label was hard-coded. Worse, an empty result after validation was reported as `success` even though nothing was written, so the row showed Saved with an empty textarea.
+
+**Consequence:** Progress is still `processed / total`, but the monitor also shows **Succeeded** and **Errors** separately, the bar turns orange when partial and red when nothing succeeded, and the final message is a real summary (`Finished: 3 succeeded, 3 failed.` / `Nothing was generated: …`). Never reintroduce a hard-coded success label: `finishGeneration()` derives the tone from `successCount`/`errorCount`/`stopReason`. A config error aborts the whole run so a missing key cannot burn one request per image.
+
+**Threshold:** five failures *in a row* abort the run, not just produce more error rows. The rule lives in both places on purpose: `BatchController::MAX_CONSECUTIVE_ERRORS` stops the server loop and returns `stopped: true` with the untouched IDs, and `bulk-generator.js` re-checks its own streak so an in-flight chunk cannot keep going. A success resets the streak, and the client judges it only **after** a whole chunk is applied — five failures followed by successes inside the same chunk must not abort. Unreached images are reported as "N not processed", never as failures.
+
+
+## D-033 — "Generate All" follows the table order, not internal IDs
+
+**Status:** Active (refines D-031)
+
+**Decision:** `MediaQuery::ids()` returns a **keyset cursor** — `{orderby, order, value, id}` — over the column the table sorts by (`post_date` or `post_title`) with `ID` as the tiebreaker, and `POST /media/ids` accepts that object back. It no longer walks `ID ASC`.
+
+**Why:** The table shows newest-first (`date DESC`) while the cursor walked `ID ASC`, so Generate All processed the library bottom-to-top — the opposite of what the user sees. Two further traps surfaced while fixing it: (a) the cursor must compare the sort column against the sort direction but compare `ID` with `>` in **both** directions, because the query orders ties `ID ASC`; using `ID <` for a DESC cursor silently skipped images that share a second; (b) the cursor must be produced on the first page too, otherwise `cursor` came back empty and every page repeated page 1.
+
+**Consequence:** Cursor order is asserted equal to `sweep_ids()` order for every sort/missing-only combination, and the first page of the table is asserted equal to the start of the cursor walk (`bin/verify.php`). Do not switch the cursor back to `ID`-only ordering, and do not hard-code `ID <` for descending sorts.
+
+
+## D-034 — Verification is text-only; images are never read by an agent
+
+**Status:** Active
+
+**Decision:** An agent proves its work with `php -l`, ESLint, Stylelint, PHPCS, `bin/verify.php` and PHP one-off assertions (including `strpos` checks on rendered markup). It must not run a headless browser, take a screenshot, or `read` a `.png`/`.jpg`/`.webp`. Reading an image the *user* attaches in the conversation is allowed and expected — it is their input. An image the agent would generate itself (screenshot, headless render) is never created and never read. The user is the one who tests the real UI.
+
+**Why:** One developer session reached ~550k input tokens with almost none of it spent on code. Measuring the session database showed 11 `read` calls that embedded screenshots as base64 — 2.3 MB, ~582k tokens, ~106% of the reported figure. The screenshots cost almost nothing to *take* (~2.7k tokens of command output); the cost is embedding them, because the data URI stays in the conversation and is re-sent with every later request. `shot.png` was read twice, which doubled it. No rule ever asked for screenshots.
+
+**Consequence:** Visual/behavioural confidence comes from structural assertions, not pixels. `bin/verify.php` renders the generator page, all six settings tabs and the backup viewer and asserts ids, ordering and column counts (78 checks), which also catches regressions a screenshot only showed by eye. When a change is genuinely visual (spacing, colour, hover), say so plainly and leave it to the user instead of inventing a verification.

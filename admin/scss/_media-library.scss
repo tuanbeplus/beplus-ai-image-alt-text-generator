@@ -1,0 +1,55 @@
+// Shared design tokens and mixins.
+@use "tokens" as *;
+
+// Media library quick buttons.
+.beplus-media-col {
+	.beplus-alt-preview {
+		display: inline-block;
+		max-width: 250px;
+		font-size: 12px;
+		line-height: 1.3;
+	}
+}
+
+// Shared spinner animation (scan button and row textarea overlays).
+@keyframes beplus-spin {
+	from {
+		transform: rotate(0deg);
+	}
+
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+// "Generate alt text" button injected under the Alternative Text field in the
+// Media Library modal and on the single attachment edit screen. It lives
+// outside `.beplus-alt-text-wrap`, so these rules stay unscoped.
+.beplus-media-gen {
+	display: block;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 8px 0 6px;
+
+	.button {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.beplus-icon {
+		width: 16px;
+		height: 16px;
+	}
+}
+
+.beplus-media-gen__status {
+	font-size: 12px;
+	line-height: 1.4;
+	color: #646970;
+
+	&.is-error {
+		color: #b32d2e;
+	}
+}

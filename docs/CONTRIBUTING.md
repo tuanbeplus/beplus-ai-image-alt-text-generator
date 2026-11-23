@@ -14,22 +14,26 @@ root [`AGENTS.md`](../AGENTS.md). Do not duplicate them here.
 
 ```bash
 npm run dev        # development watcher (keep running); unminified output + maps
-npm run build      # production/minified output — only when the user asks
+npm run build      # production/minified output — only on explicit request
 npm run lint:js
 npm run lint:scss
 php -l path/to/file.php
+php bin/verify.php # recurring assertions (settings, media browser, routes, renders)
 composer install   # only needed to make PHPCS/WPCS available
 composer run lint  # requires vendor/
 ```
 
-Known environment traps are documented in `AGENTS.md` §3 (broken `node_modules/.bin`
+Known environment traps are documented in `AGENTS.md` §2 (broken `node_modules/.bin`
 shims, the watcher overwriting production assets, absent `vendor/`, Local DB socket).
 
 ## Checks before reporting
 
 - `php -l` on every changed PHP file.
+- `php bin/verify.php` (add `--writes` if you touched backups or alt-text writes).
 - ESLint on changed JS sources; Stylelint on changed SCSS.
-- **No** `npm run build` unless the user asked for a release — state in your report
+- `composer run lint` when `vendor/` is installed; the new files must stay clean.
+- **No** `npm run build` and **no zip** unless the user asked explicitly (this repo is
+  mid-development; dev output is the expected state) — state in your report
   whether compiled assets are development or production output.
 - Behaviour claims: verify with the `baiaat-verify` skill (bootstrap script, REST
   call, DB query). "It should work" is not a verification.
@@ -45,5 +49,4 @@ shims, the watcher overwriting production assets, absent `vendor/`, Local DB soc
 - Keep changes narrowly scoped; preserve public filters, actions, settings and
   REST response shapes unless a migration is included.
 - List source and generated files separately in the summary.
-- Update the relevant `docs/` file, then append a task entry to `TASK_LOG.md` and add
-  a one-line summary to `AGENTS.md` §4.
+- Update the relevant `docs/` file, then add one line to `AGENTS.md` §3 (max 8 lines).

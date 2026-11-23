@@ -2,13 +2,13 @@
 
 Normative constraints for this repository. **Workflow and commands** live in
 [`CONTRIBUTING.md`](CONTRIBUTING.md); session rules and environment traps live in
-root [`AGENTS.md`](../AGENTS.md); the append-only task log lives in [`TASK_LOG.md`](TASK_LOG.md).
+root [`AGENTS.md`](../AGENTS.md).
 
 ## Source of truth
 
-- Root `AGENTS.md` is authoritative. Its §4 rolling summary may drop the oldest
-  line; entries archived in `TASK_LOG.md` are append-only — never rewrite or
-  remove a past entry.
+- Root `AGENTS.md` is authoritative. Its §3 rolling summary is capped at 8 one-line
+  entries; drop the oldest when adding one. There is no task log — the *why* of a
+  change belongs in `docs/DECISIONS.md`, the detail in the code and its docblocks.
 - If `AGENTS.md`, a `docs/*` file and a skill disagree, `AGENTS.md` wins; fix the
   loser in the same change.
 - Never revert, reformat, or delete work in a dirty tree unless explicitly asked.
@@ -45,13 +45,21 @@ root [`AGENTS.md`](../AGENTS.md); the append-only task log lives in [`TASK_LOG.m
 - `Engine\ImageEncoder` must support both public URL and Base64 (Base64 is required
   for localhost / password-protected staging).
 
-## Scanner contracts
+## Media browser contracts
 
-- `Scanner::SCOPES` is the authoritative scope list; the UI `<select>` must match it.
-- The `advanced` scope only accepts slugs from `get_scannable_post_types()` /
-  `get_scannable_taxonomies()`; sanitize with `sanitize_key()` and bind with `%s`.
-- Every returned ID must be re-validated against `wp_posts` (`attachment` + `image/*`)
-  so stale meta never enters the batch.
+- The table is a paginated Media Library browser (`Engine\MediaQuery`). There is no
+  scope select and no library-wide ID list; do not reintroduce one (D-031).
+- Every page must stay bounded: one ID query, one hydrate query, and the batched
+  `ContextEnricher::bulk_hints()` lookup. Never call `ContextEnricher::enrich()` per
+  table row — it costs ~6 queries per image.
+- Page size is clamped to 1–500 (`MediaQuery::MAX_PER_PAGE`) and defaults to the
+  `images_per_page` setting.
+- Search, sort and the missing-only filter must be sanitized in `MediaQuery::filters()`
+  and applied in SQL via `$wpdb->prepare`; `orderby` is a whitelist (`title`|`date`).
+- Generation sweeps IDs with a **keyset** cursor (`MediaQuery::ids()`) over the same column
+  the table sorts by, with `ID` as the tiebreaker, never with `OFFSET`. The run must follow
+  the visible order and stay stable while rows drop out of the filter. When the sort is
+  DESC the column comparison flips but the `ID` comparison stays `>`.
 
 ## Security and quality
 
@@ -60,12 +68,19 @@ root [`AGENTS.md`](../AGENTS.md); the append-only task log lives in [`TASK_LOG.m
 - Sanitize on input, escape on output (HTML, URL, attribute, JS contexts). Batch
   results rendered in JS must go through the `esc()` helper.
 - State limitations honestly — no test or tool unavailable is a report, not a guess.
+- **Verify with text only.** UI claims are proved by rendering markup and asserting with
+  `strpos`/counts, plus `php -l`, ESLint, Stylelint and PHPCS. Never take a screenshot: an
+  image is base64 in the request and is re-sent on every later turn. The user tests the real
+  interface.
+- **Only the user's images may be read.** An image the user attaches in the conversation is
+  their input — reading it is allowed and expected. An image the agent would produce itself
+  (screenshot, headless render, generated PNG) is never created and never read.
 
 ## Compatibility
 
 - PHP **7.4+**, WordPress **6.0+**.
-- WooCommerce is a **soft dependency**: context enrichment, category scanning and
-  the product metabox must degrade gracefully when WooCommerce is inactive.
+- WooCommerce is a **soft dependency**: product/category context enrichment must
+  degrade gracefully when WooCommerce is inactive (the table and the prompts still work).
 - Guard WooCommerce functions with `function_exists` / `class_exists`.
 - Keep hook names centralized in `src/Core/HookManager.php`.
 - Do not use PHP 8-only syntax (`match`, `str_contains`, named arguments, enums).
@@ -85,10 +100,11 @@ root [`AGENTS.md`](../AGENTS.md); the append-only task log lives in [`TASK_LOG.m
 | Do not | Why |
 | --- | --- |
 | Add client-side tab switching that calls `preventDefault()` | Broke settings navigation (2026-11-17). Tabs are URL-driven. |
+| Reintroduce a scope select, a scan step or a persisted scan state | Replaced by the paginated media browser; the old row building cost ~6 queries per image (D-031). |
 | Localize the whole settings array to JS | Leaked API keys. Only non-sensitive values may be localized. |
 | Reset settings from `get_defaults()` on every save | Wiped other tabs (2026-11-17). Use merge-based sanitization. |
 | Require `vendor/` at runtime | WordPress.org builds exclude it; the manual PSR-4 fallback must keep working. |
 | Ship a hard-coded Gemini model list as the only option | Google retires models; discovery + free-text entry are required. |
 | Hard-code Vintage Football rules into provider code | They are a preset; the plugin must work for general stores. |
 | Reintroduce a dry-run / `mode` parameter | The flow is scan → generate only (D-005). |
-| Build the Advanced scope SQL from raw request arrays | Slugs must be sanitized and whitelisted against the scanner lists. |
+| Build media SQL from raw request arrays | Filters are sanitized in `MediaQuery::filters()`; `orderby` is a whitelist and values are bound with `$wpdb->prepare`. |

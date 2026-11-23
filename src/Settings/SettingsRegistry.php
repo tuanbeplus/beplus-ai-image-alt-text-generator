@@ -57,10 +57,11 @@ class SettingsRegistry extends AbstractModule {
 	public static function get_defaults(): array {
 		return array(
 			// General Tab.
-			'default_scope'            => 'all_linked',
+			'images_per_page'          => 50,
+			'orderby'                  => 'date',
+			'order'                    => 'desc',
 			'missing_only'             => true,
 			'batch_size'               => 10,
-			'max_scan_images'          => 500,
 			'throttle_ms'              => 300,
 			'max_output_tokens'        => 5000,
 			'send_as_base64'           => true,
@@ -93,7 +94,7 @@ class SettingsRegistry extends AbstractModule {
 			'custom_base_url'           => '',
 
 			// Rules & Presets Tab.
-			'prompt_preset'            => 'vintage',
+			'prompt_preset'            => 'ecommerce',
 			'max_length'               => 130,
 			'custom_prohibited_words'  => '',
 			'custom_system_prompt'     => '',
@@ -130,11 +131,15 @@ class SettingsRegistry extends AbstractModule {
 		$sanitized = array_merge( $defaults, $saved );
 
 		// General Tab.
-		if ( isset( $input['default_scope'] ) ) {
-			$valid_scopes = array( 'all_linked', 'wc_products', 'product_cats', 'pages', 'all_media', 'frontend' );
-			$sanitized['default_scope'] = in_array( $input['default_scope'], $valid_scopes, true )
-				? (string) $input['default_scope']
-				: $defaults['default_scope'];
+		if ( isset( $input['images_per_page'] ) || isset( $input['missing_only'] ) || isset( $input['orderby'] ) ) {
+			$per_page = isset( $input['images_per_page'] ) ? absint( $input['images_per_page'] ) : (int) $defaults['images_per_page'];
+			$sanitized['images_per_page'] = min( 500, max( 1, $per_page ) );
+
+			$orderby = isset( $input['orderby'] ) ? sanitize_key( (string) $input['orderby'] ) : $defaults['orderby'];
+			$sanitized['orderby'] = in_array( $orderby, array( 'title', 'date' ), true ) ? $orderby : $defaults['orderby'];
+
+			$order = isset( $input['order'] ) ? strtolower( sanitize_key( (string) $input['order'] ) ) : $defaults['order'];
+			$sanitized['order'] = in_array( $order, array( 'asc', 'desc' ), true ) ? $order : $defaults['order'];
 
 			// Checkboxes submitted on the general tab:
 			$sanitized['missing_only']             = ! empty( $input['missing_only'] );
@@ -146,11 +151,6 @@ class SettingsRegistry extends AbstractModule {
 		if ( isset( $input['batch_size'] ) ) {
 			$batch_size = absint( $input['batch_size'] );
 			$sanitized['batch_size'] = min( 50, max( 1, $batch_size ) );
-		}
-
-		if ( isset( $input['max_scan_images'] ) ) {
-			$max_scan = absint( $input['max_scan_images'] );
-			$sanitized['max_scan_images'] = min( 500, max( 1, $max_scan ) );
 		}
 
 		if ( isset( $input['throttle_ms'] ) ) {
@@ -241,7 +241,7 @@ class SettingsRegistry extends AbstractModule {
 
 		// Rules Tab.
 		if ( isset( $input['prompt_preset'] ) ) {
-			$valid_presets = array( 'vintage', 'ecommerce', 'custom' );
+			$valid_presets = array( 'ecommerce', 'custom' );
 			$sanitized['prompt_preset'] = in_array( $input['prompt_preset'], $valid_presets, true )
 				? (string) $input['prompt_preset']
 				: $defaults['prompt_preset'];

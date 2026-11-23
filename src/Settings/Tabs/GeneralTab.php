@@ -28,36 +28,44 @@ class GeneralTab {
 		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Generation', 'beplus-ai-image-alt-text-generator' ); ?></h2>
-				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'Default scan scope, request pacing, and how images are sent to the vision model. Images are sent as the medium_large size (768px) when WordPress has generated it.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'Table defaults, request pacing, and how images are sent to the vision model. Images are sent as the medium_large size (768px) when WordPress has generated it.', 'beplus-ai-image-alt-text-generator' ); ?></p>
 			</div>
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row">
-					<label for="default_scope"><?php esc_html_e( 'Default Target Scope', 'beplus-ai-image-alt-text-generator' ); ?></label>
+					<label for="images_per_page"><?php esc_html_e( 'Images per Page', 'beplus-ai-image-alt-text-generator' ); ?></label>
 				</th>
 				<td>
-					<select name="<?php echo esc_attr( $opt_key ); ?>[default_scope]" id="default_scope" class="regular-text">
-						<option value="all_linked" <?php selected( $settings['default_scope'], 'all_linked' ); ?>>
-							<?php esc_html_e( 'All Linked Media (Products, Categories, Pages - Recommended)', 'beplus-ai-image-alt-text-generator' ); ?>
+					<input type="number" min="1" max="500" step="1" name="<?php echo esc_attr( $opt_key ); ?>[images_per_page]" id="images_per_page" value="<?php echo esc_attr( $settings['images_per_page'] ); ?>" class="small-text">
+					<p class="description">
+						<?php esc_html_e( 'Default page size of the image table. The toolbar still lets you pick 25–500 per page; 500 is the hard limit. Larger pages load slower in the browser but need fewer requests on huge libraries.', 'beplus-ai-image-alt-text-generator' ); ?>
+					</p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row">
+					<label for="orderby"><?php esc_html_e( 'Default Sort', 'beplus-ai-image-alt-text-generator' ); ?></label>
+				</th>
+				<td>
+					<select name="<?php echo esc_attr( $opt_key ); ?>[orderby]" id="orderby" class="regular-text">
+						<option value="date" <?php selected( $settings['orderby'], 'date' ); ?>>
+							<?php esc_html_e( 'Date added', 'beplus-ai-image-alt-text-generator' ); ?>
 						</option>
-						<option value="wc_products" <?php selected( $settings['default_scope'], 'wc_products' ); ?>>
-							<?php esc_html_e( 'WooCommerce Products Only (Featured & Galleries)', 'beplus-ai-image-alt-text-generator' ); ?>
+						<option value="title" <?php selected( $settings['orderby'], 'title' ); ?>>
+							<?php esc_html_e( 'Name', 'beplus-ai-image-alt-text-generator' ); ?>
 						</option>
-						<option value="product_cats" <?php selected( $settings['default_scope'], 'product_cats' ); ?>>
-							<?php esc_html_e( 'Product Categories Only (Thumbnails & Banners)', 'beplus-ai-image-alt-text-generator' ); ?>
+					</select>
+					<select name="<?php echo esc_attr( $opt_key ); ?>[order]" id="order" class="regular-text">
+						<option value="desc" <?php selected( $settings['order'], 'desc' ); ?>>
+							<?php esc_html_e( 'Descending', 'beplus-ai-image-alt-text-generator' ); ?>
 						</option>
-						<option value="pages" <?php selected( $settings['default_scope'], 'pages' ); ?>>
-							<?php esc_html_e( 'WordPress Pages Only', 'beplus-ai-image-alt-text-generator' ); ?>
-						</option>
-						<option value="all_media" <?php selected( $settings['default_scope'], 'all_media' ); ?>>
-							<?php esc_html_e( 'All Media Library Images (Entire Library)', 'beplus-ai-image-alt-text-generator' ); ?>
-						</option>
-						<option value="frontend" <?php selected( $settings['default_scope'], 'frontend' ); ?>>
-							<?php esc_html_e( 'Front End (Content, Builders, Rendered HTML)', 'beplus-ai-image-alt-text-generator' ); ?>
+						<option value="asc" <?php selected( $settings['order'], 'asc' ); ?>>
+							<?php esc_html_e( 'Ascending', 'beplus-ai-image-alt-text-generator' ); ?>
 						</option>
 					</select>
 					<p class="description">
-						<?php esc_html_e( 'Choose which images the scanner targets by default. "All Linked Media" safely skips utility icons and site logos. "Front End" also reads builder data and rendered page markup.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'Order used when the generator page loads. Newest first is usually the best default after a fresh import.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -71,7 +79,7 @@ class GeneralTab {
 					</label>
 					<span class="beplus-alt-switch__label"><?php esc_html_e( 'Target only images missing alt text (alt="" or empty)', 'beplus-ai-image-alt-text-generator' ); ?></span>
 					<p class="description">
-						<?php esc_html_e( 'When checked, images that already have non-empty alt text will be skipped during scanning.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'When checked, the image table hides images that already have alt text. Keep it on for bulk runs: generated images drop out of the list, so reloading the page shows what is left.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -84,18 +92,6 @@ class GeneralTab {
 					<input type="number" min="1" max="50" step="1" name="<?php echo esc_attr( $opt_key ); ?>[batch_size]" id="batch_size" value="<?php echo esc_attr( $settings['batch_size'] ); ?>" class="small-text">
 					<p class="description">
 						<?php esc_html_e( 'Number of images processed in each request. Recommended: 5–15 for optimal speed and reliability.', 'beplus-ai-image-alt-text-generator' ); ?>
-					</p>
-				</td>
-			</tr>
-
-			<tr>
-				<th scope="row">
-					<label for="max_scan_images"><?php esc_html_e( 'Max Images per Scan', 'beplus-ai-image-alt-text-generator' ); ?></label>
-				</th>
-				<td>
-					<input type="number" min="1" max="500" step="1" name="<?php echo esc_attr( $opt_key ); ?>[max_scan_images]" id="max_scan_images" value="<?php echo esc_attr( $settings['max_scan_images'] ); ?>" class="small-text">
-					<p class="description">
-						<?php esc_html_e( 'How many images one scan loads into the results table. The hard limit is 500. Statistics still count the whole scope, so you can raise the scope narrower and scan again to reach the rest.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>

@@ -95,6 +95,8 @@ class BatchProcessor {
 				'status'        => 'error',
 				'flags'         => array(),
 				'error'         => $error,
+				// A missing key is not an image problem: the whole run is doomed.
+				'error_kind'    => 'config',
 			);
 		}
 
@@ -152,9 +154,56 @@ class BatchProcessor {
 		$validated = RuleValidator::validate( $gen_result['alt_text'], $settings );
 		$final_alt = $validated['text'];
 
+		// An empty result after validation means nothing would be written. Report
+		// it as an error instead of a silent success with an empty textarea.
+		if ( '' === trim( (string) $final_alt ) ) {
+			Logger::log(
+				'generate',
+				'Generated alt text was empty after validation.',
+				array(
+					'attachment_id' => $attachment_id,
+					'provider'      => $provider->get_id(),
+					'raw_length'    => strlen( (string) $gen_result['alt_text'] ),
+					'flags'         => $validated['flags'],
+				)
+			);
+
+			return array(
+				'attachment_id' => $attachment_id,
+				'thumb_url'     => $thumb,
+				'title'         => $context['product_title'] ?? get_the_title( $attachment_id ),
+				'role'          => $context['role'] ?? '',
+				'old_alt'       => $old_alt,
+				'new_alt'       => '',
+				'status'        => 'error',
+				'flags'         => $validated['flags'],
+				'applied'       => false,
+				'error'         => __( 'The provider returned no usable alt text after the rules were applied. Nothing was saved.', 'beplus-ai-image-alt-text-generator' ),
+				'error_kind'    => 'empty',
+			);
+		}
+
 		// 7. Apply directly if auto_apply is true.
-		if ( $auto_apply && ! empty( $final_alt ) ) {
-			MetaWriter::update_alt_text( $attachment_id, $final_alt );
+		if ( $auto_apply ) {
+			$written = MetaWriter::update_alt_text( $attachment_id, $final_alt );
+
+			if ( ! $written ) {
+				Logger::log( 'generate', 'Failed to write alt text.', array( 'attachment_id' => $attachment_id ) );
+
+				return array(
+					'attachment_id' => $attachment_id,
+					'thumb_url'     => $thumb,
+					'title'         => $context['product_title'] ?? get_the_title( $attachment_id ),
+					'role'          => $context['role'] ?? '',
+					'old_alt'       => $old_alt,
+					'new_alt'       => $final_alt,
+					'status'        => 'error',
+					'flags'         => $validated['flags'],
+					'applied'       => false,
+					'error'         => __( 'The alt text was generated but could not be saved to the attachment.', 'beplus-ai-image-alt-text-generator' ),
+					'error_kind'    => 'write',
+				);
+			}
 		}
 
 		do_action( HookManager::AFTER_GENERATE, $attachment_id, $final_alt, $validated['flags'] );

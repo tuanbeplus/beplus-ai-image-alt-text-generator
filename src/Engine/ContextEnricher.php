@@ -64,6 +64,114 @@ class ContextEnricher {
 	}
 
 	/**
+	 * Cheap, batched context labels for a page of attachments.
+	 *
+	 * Used by the generator table, where one row must not cost several queries.
+	 * It resolves featured images, term thumbnails and parent posts in three
+	 * queries for the whole page; gallery-only images fall back to a media label.
+	 * `enrich()` stays the authoritative resolver because the prompt needs the
+	 * full attribute text.
+	 *
+	 * @param array<int> $attachment_ids Attachment IDs.
+	 * @return array<int, array{target_type: string, title: string, role: string}>
+	 */
+	public static function bulk_hints( array $attachment_ids ): array {
+		global $wpdb;
+
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $attachment_ids ) ) ) );
+		if ( empty( $ids ) ) {
+			return array();
+		}
+
+		$hints       = array();
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+		// 1. Featured images (`_thumbnail_id`) of any post type.
+		$featured = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT CAST(pm.meta_value AS UNSIGNED) AS attachment_id, p.ID AS parent_id, p.post_type, p.post_title
+				FROM {$wpdb->postmeta} pm
+				INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+				WHERE pm.meta_key = '_thumbnail_id'
+				AND CAST(pm.meta_value AS UNSIGNED) IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				...$ids
+			)
+		);
+
+		foreach ( $featured as $row ) {
+			$attachment_id = (int) $row->attachment_id;
+			if ( isset( $hints[ $attachment_id ] ) ) {
+				continue;
+			}
+
+			$type  = (string) $row->post_type;
+			$roles = array(
+				'product'           => 'Featured Image (Main Product View)',
+				'page'              => 'Page Hero / Featured Image',
+				'product_variation' => 'Variation Image',
+			);
+
+			$hints[ $attachment_id ] = array(
+				'target_type' => $type,
+				'title'       => (string) $row->post_title,
+				'role'        => $roles[ $type ] ?? ucfirst( $type ) . ' Featured Image',
+			);
+		}
+
+		// 2. Term thumbnails (category banners).
+		$terms = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT CAST(tm.meta_value AS UNSIGNED) AS attachment_id, t.term_id, t.name, tt.taxonomy
+				FROM {$wpdb->termmeta} tm
+				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = tm.term_id
+				INNER JOIN {$wpdb->terms} t ON t.term_id = tm.term_id
+				WHERE tm.meta_key IN ('thumbnail_id', 'image_id')
+				AND CAST(tm.meta_value AS UNSIGNED) IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				...$ids
+			)
+		);
+
+		foreach ( $terms as $row ) {
+			$attachment_id = (int) $row->attachment_id;
+			if ( isset( $hints[ $attachment_id ] ) ) {
+				continue;
+			}
+
+			$hints[ $attachment_id ] = array(
+				'target_type' => 'product_cat' === (string) $row->taxonomy ? 'product_cat' : (string) $row->taxonomy,
+				'title'       => (string) $row->name,
+				'role'        => 'Category Hub / Banner Card',
+			);
+		}
+
+		// 3. Attachments attached to a post.
+		$parents = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT a.ID AS attachment_id, p.ID AS parent_id, p.post_type, p.post_title
+				FROM {$wpdb->posts} a
+				INNER JOIN {$wpdb->posts} p ON p.ID = a.post_parent
+				WHERE a.ID IN ($placeholders) AND a.post_parent > 0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				...$ids
+			)
+		);
+
+		foreach ( $parents as $row ) {
+			$attachment_id = (int) $row->attachment_id;
+			if ( isset( $hints[ $attachment_id ] ) ) {
+				continue;
+			}
+
+			$hints[ $attachment_id ] = array(
+				'target_type' => (string) $row->post_type,
+				'title'       => (string) $row->post_title,
+				'role'        => 'Attached Media',
+			);
+		}
+
+		return $hints;
+	}
+
+	/**
 	 * Resolve WooCommerce product context.
 	 *
 	 * @param int      $attachment_id Attachment ID.

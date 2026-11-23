@@ -50,13 +50,15 @@ generate_alt_text( array $image_data, array $context, array $options = array() )
 - OpenAI: `messages[0]` with `role: system`; Anthropic: the `system` top-level field.
 - Never concatenate both prompts into a single user message.
 
-## Brand rules (Vintage Football Shop preset)
+## Presets and prohibited terms
 
-Prohibited (auto-sanitised and flagged): `authentic`, `official`, `original vintage`,
-`licensed`, `genuine`, `counterfeit`, `replica`, `fake`.
+Presets are `ecommerce` (default) and `custom`. There is **no** `vintage` preset any more;
+`SettingsRegistry::sanitize_settings()` rejects it and `Plugin::migrate_legacy_settings()`
+rewrites a stored value to `ecommerce`.
 
-Approved vocabulary: `retro football shirt`, `retro football jersey`,
-`classic football kit`, `classic soccer jersey`, `vintage football shirt`, `retro kit`.
+Prohibited terms (auto-sanitised and flagged, enforced for every preset):
+`authentic`, `official`, `original vintage`, `licensed`, `genuine`, `counterfeit`,
+`replica`, `fake`, plus anything the user adds in `custom_prohibited_words`.
 
 Length: 70–130 characters optimal; hard cap from the `max_length` setting (default 130,
 clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`) are removed.
@@ -86,7 +88,7 @@ clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`
 - Scanning is the only preview step; generation always persists (no `mode` parameter).
 - Every run creates a snapshot before its first write. The browser sends
   `is_first_batch` + `all_target_ids` on the first chunk of a row / selected / all run.
-- Quick-generate buttons (Media Library, product metabox) must send the same fields.
+- Quick-generate buttons (Media Library column, media modal, attachment edit screen) must send the same fields.
 - `Storage\MetaWriter::update_alt_text()` is the only writer. `update_post_meta()`
   returning `false` for an unchanged value is a success, not a failure.
 - `RateLimiter` handles HTTP 429 / timeout retries with exponential backoff (max 2 retries).
@@ -98,22 +100,24 @@ clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`
   front of its 25-ID queue; a response with no `results` marks the chunk failed rather
   than looping. Do not raise the budget above the cap or process the whole queue in one
   request — that is what timed out on real hosts.
-- Progress must stay resumable: statuses are persisted in the per-user scan state
-  (`beplus_alt_text_scan_state`) and the page shows **Continue generation** for every ID
-  whose status is not `saved`. Anything that writes alt text (batch, row save, quick
-  generate) must update `state.statuses` so a resume never regenerates saved images.
+- Progress is **not** persisted. Resume relies on the `missing_only` filter: generated
+  images drop out of the list, so a reload shows what is left. With the filter off, a
+  reload restarts the list and the toolbar hint says so. Do not reintroduce a persisted
+  scan state or a "Continue generation" button (D-031).
 - There is no run lock and no CLI command; do not reintroduce `RunLock`, `src/CLI/`,
   `/cli/*` routes or a `cli_binary` setting (see D-027).
 - Icons come from `includes/icons.php`; generate actions always use `sparkles`. If a
   status update rewrites a button, target `.beplus-btn-label` so the SVG survives (D-030).
-- `/scan` returns at most `max_scan_images` IDs (default and cap 500) but statistics still
-  cover the whole scope; `truncated`/`found` tell the UI. Do not build a scan path that
-  returns every ID.
-- Clearing alt (`POST /scan/clear-alt`) snapshots first and deletes only
-  `_wp_attachment_image_alt`; it never edits post content. The button exists only when
-  `wp_get_environment_type() !== 'production'` and the route returns 403 there.
-- Discovery (`Engine\ContentDiscovery`) reads content, builder meta, ACF references, term
-  data and optional rendered HTML. It is read-only: never write alt text into HTML.
+- The table is paged: `POST /media/query` returns one page (1–500 rows, default from
+  `images_per_page`) in 6–12 queries. Do not build a path that returns every row or every
+  ID to the browser. `POST /media/ids` is the only bulk ID path and it must stay a cursor
+  (`ID > after_id`), not `OFFSET`.
+- Clearing alt (`POST /media/clear-alt`) snapshots every image matching the current filter
+  first and deletes only `_wp_attachment_image_alt`; it never edits post content. The
+  button exists only when `wp_get_environment_type() !== 'production'` and the route
+  returns 403 there.
+- `POST /media/snapshot` creates the single backup for a "Generate All" run (up to
+  `MediaQuery::MAX_SWEEP`). Do not have the browser send thousands of IDs for a snapshot.
 
 ## Failure reporting
 

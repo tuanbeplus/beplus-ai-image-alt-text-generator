@@ -30,10 +30,10 @@ Missing alt text hurts both search engine visibility (Google Image Search, Answe
 * **Context-Aware Enrichment:** Intelligently fetches product titles, category hierarchies, product attributes, page titles, and filenames before asking AI to describe the image.
 * **Smart Roles Discovery:** Distinguishes between WooCommerce Featured Images, Gallery Images, Category Thumbnails, and Page Hero banners.
 * **Strict Brand & Legal Rule Enforcement:** Set prohibited keywords (e.g. `authentic`, `replica`, `official`) and enforce approved vocabulary.
-* **Review Mode (Dry Run):** Preview generated alt text in an interactive table with live thumbnail, old alt text, new suggestion, and inline editing before applying.
-* **Direct Bulk Apply:** Background batching with adjustable chunk size (5-25 images) and automatic rate-limit (HTTP 429) backoff.
+* **Paginated Media Browser:** Browse the Media Library page by page (25-500 images per page) with a text search over file names, attachment titles and product names, an "only images missing alt text" filter, and sorting by name or date added. The table loads by itself and costs the same number of database queries on a 200-image and a 20,000-image library.
+* **Bulk Generation:** Generate a single image, a selection, or every image matching the current filter, with adjustable chunk size, time-boxed requests that survive host timeouts, automatic rate-limit (HTTP 429) backoff, live progress and ETA.
 * **Automatic JSON Backups & 1-Click Rollback:** Automatically snapshots original alt text before overwriting, allowing complete restoration at any time.
-* **Media Library Integration:** Adds a quick "Generate Alt" button directly in the WordPress Media Library (`upload.php`) and WooCommerce Product Editor.
+* **Media Library Integration:** Adds a quick "Generate Alt" button in the WordPress Media Library (`upload.php`) and a "Generate alt text" button under the Alternative Text field in the media modal and on the attachment edit screen.
 * **Local & Staging Friendly:** Supports direct Base64 image encoding for local environments or password-protected staging sites without public URLs.
 * **Developer Friendly:** Clean PSR-4 architecture with comprehensive hooks and filters.
 
@@ -52,7 +52,7 @@ The plugin provides extensive filters:
 2. Activate the plugin through the **Plugins** screen in WordPress.
 3. Navigate to **Beplus Alt Text → Settings** in your WordPress admin menu.
 4. Add your API Key (Google Gemini, OpenAI, or Anthropic) in the **API Providers** tab and test the connection.
-5. Go to **Beplus Alt Text → Bulk Generator** to scan your library and start generating alt text.
+5. Go to **Beplus Alt Text → Bulk Generator**. The image table loads by itself — search, filter to images missing alt text, choose a sort order and how many images per page, then generate one image, a selection, or everything matching the filter.
 
 == Frequently Asked Questions ==
 
@@ -60,23 +60,23 @@ The plugin provides extensive filters:
 Yes. While it features deep context-aware integration for WooCommerce products and categories, it works seamlessly with standard WordPress posts, pages, and media attachments.
 
 = Does it overwrite existing alt text? =
-By default, the scanner only targets images missing alt text. You can choose to overwrite existing alt text if desired, and the plugin automatically creates a JSON backup beforehand so you can rollback anytime.
+By default the table shows only images missing alt text; untick **Only images missing alt text** to see the whole library. Existing alt text is never overwritten unless you generate for that image, and the plugin creates a JSON backup before its first write so you can rollback anytime.
 
 = Which AI models should I use? =
 
 Use a vision model that writes the answer directly: `gemini-3.5-flash-lite`, `gpt-4o-mini`, or `claude-3-5-haiku`. Skip models whose name contains thinking, reasoner, medium, pro, o1, or o3. Those spend the token budget on hidden reasoning and return an empty alt text. Raising Max Output Tokens does not fix that.
 
-= How does the scan find images added by page builders? =
-The scan reads attachment meta, post content, builder and custom-field data, image fields, term data, and optionally rendered page HTML. Images stored only inside builder data (Elementor, ACF, Divi-style layouts, and similar) are matched to the media library by their upload path. Alt text is always written to the attachment; page content and saved HTML are never edited. If a builder hard-codes an empty alt attribute, the scan reports the URL as unresolved instead of rewriting markup.
+= Does it work on libraries with thousands of images? =
+Yes. The table is a paginated media browser: each page is one request that costs a handful of database queries no matter how large the library is, and you can show 25 to 500 images per page. A 20,000-image library loads page 1 as fast as a 200-image one.
 
-= Why are some image URLs counted as unresolved? =
-The URL did not match any attachment, usually because it is a theme/plugin asset, a hotlink, or a CDN/offloaded path that no longer matches the stored file. They are reported so nothing is dropped silently.
+= Does the search find images by product name? =
+Yes. The search box matches the attachment title, the uploaded file name, the title of the post or product the image is the featured image of, and the title of the post the image is attached to.
 
 = How do I process thousands of images faster? =
-Generation runs in the admin tab in small, time-boxed requests: each request handles as many images as it can in about 15 seconds (always at least one) and hands the rest back, so no single request hits a PHP or proxy timeout. Scan results, IDs and row statuses are saved per user, so if the tab is closed or the run is interrupted, reopening the Bulk Generator rebuilds the table and shows a **Continue generation** button that picks up exactly the images that were not saved yet. A 7,000-image library can take hours; start it with **Generate All** and leave the tab open, or come back later and continue. Do not run the same batch in two tabs at once.
+Generation runs in the admin tab in small, time-boxed requests: each request handles as many images as it can in about 15 seconds (always at least one) and hands the rest back, so no single request hits a PHP or proxy timeout. **Generate All** works through every image matching the current filter. Keep **Only images missing alt text** ticked: generated images leave the list, so if the tab is closed or the run is interrupted you can reload the page and simply press **Generate All** again to continue with what is left. A 7,000-image library can take hours — start it and leave the tab open. Do not run the same batch in two tabs at once.
 
 = Does it work on local development sites like Local by Flywheel? =
-Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Image Encoding** option in Settings. The image bytes are sent directly to the Vision API securely. On non-production sites the Bulk Generator also shows a **Clear alt text in this scope** button so you can re-run tests; it snapshots first and only deletes attachment alt text.
+Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Image Encoding** option in Settings. The image bytes are sent directly to the Vision API securely. On non-production sites the Bulk Generator also shows a **Clear alt text matching this filter** button so you can re-run tests; it snapshots first and only deletes attachment alt text.
 
 == Changelog ==
 
@@ -84,7 +84,7 @@ Yes! When direct public URLs are not accessible by external APIs, enable the **B
 * Initial release.
 * Multi-provider vision support (Google Gemini, OpenAI, Anthropic).
 * Context-enrichment engine for WooCommerce products and categories.
-* Review Mode with inline editing.
+* Paginated media browser with search, filters and sorting, plus inline editing of generated alt text.
 * Bulk AJAX generator with rate-limit recovery.
 * Backup and 1-click rollback system.
 

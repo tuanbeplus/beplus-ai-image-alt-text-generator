@@ -141,6 +141,48 @@ class BackupManager {
 	}
 
 	/**
+	 * Read one snapshot for display.
+	 *
+	 * Returns the raw payload plus the resolved file name so the UI can show
+	 * what is inside without exposing a filesystem path.
+	 *
+	 * @param string $backup_id Backup ID.
+	 * @return array{success: bool, backup_id: string, file: string, payload?: array<string, mixed>, error?: string}
+	 */
+	public static function read_backup( string $backup_id ): array {
+		$backup_id = sanitize_file_name( $backup_id );
+		$path      = trailingslashit( self::get_backup_dir() ) . $backup_id . '.json';
+
+		if ( '' === $backup_id || ! file_exists( $path ) ) {
+			return array(
+				'success'   => false,
+				'backup_id' => $backup_id,
+				'file'      => '',
+				'error'     => __( 'Backup file not found.', 'beplus-ai-image-alt-text-generator' ),
+			);
+		}
+
+		$raw    = file_get_contents( $path );
+		$parsed = json_decode( (string) $raw, true );
+
+		if ( ! is_array( $parsed ) ) {
+			return array(
+				'success'   => false,
+				'backup_id' => $backup_id,
+				'file'      => basename( $path ),
+				'error'     => __( 'Backup file is not valid JSON.', 'beplus-ai-image-alt-text-generator' ),
+			);
+		}
+
+		return array(
+			'success'   => true,
+			'backup_id' => $backup_id,
+			'file'      => basename( $path ),
+			'payload'   => $parsed,
+		);
+	}
+
+	/**
 	 * Restore a backup snapshot (Rollback).
 	 *
 	 * @param string $backup_id Backup ID.
