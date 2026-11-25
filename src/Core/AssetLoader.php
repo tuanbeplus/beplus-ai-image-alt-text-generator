@@ -14,6 +14,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Enqueues the admin stylesheet and the two admin bundles, with the non-sensitive
+ * REST payload each of them needs.
+ */
 class AssetLoader extends AbstractModule {
 
 	/**
@@ -58,6 +62,7 @@ class AssetLoader extends AbstractModule {
 		 * @param bool   $should_load
 		 * @param string $hook_suffix
 		 */
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		if ( ! apply_filters( HookManager::LOAD_ADMIN_ASSETS, true, $hook_suffix ) ) {
 			return;
 		}
@@ -66,7 +71,7 @@ class AssetLoader extends AbstractModule {
 		wp_enqueue_style(
 			'beplus-alt-admin',
 			$this->plugin_url . 'admin/css/admin.css',
-			array(),
+			array( 'dashicons' ),
 			file_exists( $style_path ) ? (string) filemtime( $style_path ) : $this->version
 		);
 
@@ -85,12 +90,13 @@ class AssetLoader extends AbstractModule {
 			'restUrl'  => esc_url_raw( rest_url( 'beplus-ai-image-alt-text-generator/v1/' ) ),
 			'nonce'    => wp_create_nonce( 'wp_rest' ),
 			'settings' => array(
-				'batch_size'    => (int) ( $settings['batch_size'] ?? 10 ),
-				'throttle_ms'   => (int) ( $settings['throttle_ms'] ?? 300 ),
+				'batch_size'      => (int) ( $settings['batch_size'] ?? 10 ),
+				'concurrency'     => (int) ( $settings['concurrency'] ?? 5 ),
+				'throttle_ms'     => (int) ( $settings['throttle_ms'] ?? 300 ),
 				'images_per_page' => (int) ( $settings['images_per_page'] ?? 50 ),
-				'orderby'       => (string) ( $settings['orderby'] ?? 'date' ),
-				'order'         => (string) ( $settings['order'] ?? 'desc' ),
-				'missing_only'  => ! empty( $settings['missing_only'] ),
+				'orderby'         => (string) ( $settings['orderby'] ?? 'date' ),
+				'order'           => (string) ( $settings['order'] ?? 'desc' ),
+				'missing_only'    => ! empty( $settings['missing_only'] ),
 			),
 			'provider' => array(
 				'id'          => $beplus_provider ? $beplus_provider->get_id() : '',
@@ -139,20 +145,29 @@ class AssetLoader extends AbstractModule {
 				'dismiss' => __( 'Dismiss', 'beplus-ai-image-alt-text-generator' ),
 				'backupView' => __( 'View file', 'beplus-ai-image-alt-text-generator' ),
 				'backupLoadFail' => __( 'Could not load this backup file.', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: %s: number of images that were generated. */
 				'finishedOk' => __( 'All %s images generated.', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: 1: number of images generated, 2: number of images that failed. */
 				'finishedMixed' => __( 'Finished: %1$s succeeded, %2$s failed.', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: %s: number of images that failed. */
 				'finishedFailed' => __( 'Nothing was generated: %s images failed.', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: %s: number of images that were not processed. */
 				'skipped' => __( '%s images were not processed.', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: %s: number of images that were not processed. */
 				'notProcessed' => __( '%s images were not processed.', 'beplus-ai-image-alt-text-generator' ),
 				'configError' => __( 'Generation stopped: the AI provider is not configured.', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: %s: name of the AI provider selected in the settings. */
 				'providerNotConfigured' => __( '%s is not configured, so nothing was sent.', 'beplus-ai-image-alt-text-generator' ),
 				'addApiKey' => __( 'Add its API key in Settings → API Providers, then try again.', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: %s: number of consecutive failed images that stopped the run. */
 				'tooManyErrors' => __( 'Generation stopped after %s failed images in a row.', 'beplus-ai-image-alt-text-generator' ),
 				'loading' => __( 'Loading images…', 'beplus-ai-image-alt-text-generator' ),
 				'preparingSnapshot' => __( 'Creating backup snapshot…', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: 1: first row number, 2: last row number, 3: total number of images. */
 				'showing' => __( 'Showing %1$s–%2$s of %3$s images', 'beplus-ai-image-alt-text-generator' ),
 				'goToPage' => __( 'Go to', 'beplus-ai-image-alt-text-generator' ),
-				'resumeHint' => __( 'With "Only images missing alt text" off, a reload restarts the whole list instead of continuing where it stopped.', 'beplus-ai-image-alt-text-generator' ),
+				'resumeHint' => __( 'With the "Show" filter set to "All images", a reload restarts the whole list instead of continuing where it stopped.', 'beplus-ai-image-alt-text-generator' ),
+				'rateLimited' => __( 'Provider rate limit — slowing down', 'beplus-ai-image-alt-text-generator' ),
 			),
 		);
 

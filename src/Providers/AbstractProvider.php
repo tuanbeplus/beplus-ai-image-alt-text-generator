@@ -63,11 +63,17 @@ abstract class AbstractProvider implements ProviderInterface {
 	/**
 	 * Helper to send HTTP requests via WordPress HTTP API.
 	 *
+	 * The returned array always carries the HTTP status and, for a 429, the
+	 * `Retry-After` delay. Callers must keep `status` because the error message
+	 * alone is not a reliable signal: every provider replaces it with the API's
+	 * own wording ("quota exceeded", "rate limit reached"), which does not
+	 * contain the status code.
+	 *
 	 * @param string               $url     Endpoint URL.
 	 * @param array<string, mixed> $headers Request headers.
 	 * @param array<string, mixed> $body    Request JSON body.
 	 * @param int                  $timeout Timeout in seconds.
-	 * @return array{success: bool, status: int, data: mixed, error: ?string}
+	 * @return array{success: bool, status: int, data: mixed, error: ?string, retry_after: int}
 	 */
 	protected function post_json( string $url, array $headers, array $body, int $timeout = 40 ): array {
 		$response = wp_remote_post(
@@ -84,16 +90,18 @@ abstract class AbstractProvider implements ProviderInterface {
 
 		if ( is_wp_error( $response ) ) {
 			return array(
-				'success' => false,
-				'status'  => 0,
-				'data'    => null,
-				'error'   => $response->get_error_message(),
+				'success'     => false,
+				'status'      => 0,
+				'data'        => null,
+				'error'       => $response->get_error_message(),
+				'retry_after' => 0,
 			);
 		}
 
-		$status = wp_remote_retrieve_response_code( $response );
-		$body_raw = wp_remote_retrieve_body( $response );
-		$data     = json_decode( $body_raw, true );
+		$status    = (int) wp_remote_retrieve_response_code( $response );
+		$body_raw  = wp_remote_retrieve_body( $response );
+		$data      = json_decode( $body_raw, true );
+		$retry_raw = (string) wp_remote_retrieve_header( $response, 'retry-after' );
 
 		if ( $status < 200 || $status >= 300 ) {
 			$error_message = sprintf( 'API error (%d): %s', $status, $body_raw );
@@ -106,20 +114,85 @@ abstract class AbstractProvider implements ProviderInterface {
 			}
 
 			return array(
-				'success' => false,
-				'status'  => $status,
-				'data'    => $data,
-				'error'   => $error_message,
+				'success'     => false,
+				'status'      => $status,
+				'data'        => $data,
+				'error'       => $error_message,
+				'retry_after' => self::parse_retry_after( $retry_raw, $status ),
 			);
 		}
 
 		return array(
-			'success' => true,
-			'status'  => $status,
-			'data'    => $data,
-			'error'   => null,
+			'success'     => true,
+			'status'      => $status,
+			'data'        => $data,
+			'error'       => null,
+			'retry_after' => 0,
 		);
 	}
+
+	/**
+	 * Read the `Retry-After` header.
+	 *
+	 * The header is either a number of seconds or an HTTP date. Both are used in
+	 * the wild (OpenAI sends seconds, some gateways send a date). A 429 without a
+	 * usable header falls back to 5 s, which is long enough for the usual RPM
+	 * window to refill without stalling a run for long.
+	 *
+	 * @param string $raw    Raw header value.
+	 * @param int    $status HTTP status of the response.
+	 * @return int Seconds to wait (0 when the response was not a rate limit).
+	 */
+	public static function parse_retry_after( string $raw, int $status ): int {
+		$raw = trim( $raw );
+
+		if ( '' !== $raw ) {
+			if ( ctype_digit( $raw ) ) {
+				return min( 120, max( 0, (int) $raw ) );
+			}
+
+			$timestamp = strtotime( $raw );
+			if ( false !== $timestamp ) {
+				return min( 120, max( 0, $timestamp - time() ) );
+			}
+		}
+
+		// No header: only a 429 gets a default delay, so a plain 500 does not
+		// look like a rate limit.
+		return 429 === $status ? 5 : 0;
+	}
+
+	/**
+	 * Whether a failed generation result was a rate limit.
+	 *
+	 * Prefers the HTTP status kept by `post_json()`. The message check is a
+	 * fallback for providers that only surface a string, and matches the wording
+	 * the three main APIs use for quota/rate errors.
+	 *
+	 * @param array<string, mixed> $result Provider result.
+	 * @return bool
+	 */
+	public static function is_rate_limited( array $result ): bool {
+		if ( isset( $result['status'] ) && 429 === (int) $result['status'] ) {
+			return true;
+		}
+
+		$error = strtolower( (string) ( $result['error'] ?? '' ) );
+
+		// Some gateway wraps the status into the message only.
+		if ( false !== strpos( $error, '429' ) ) {
+			return true;
+		}
+
+		foreach ( array( 'rate limit', 'rate_limit', 'quota', 'resource_exhausted', 'too many requests' ) as $needle ) {
+			if ( false !== strpos( $error, $needle ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 
 	/**
 	 * Clean raw AI generated alt text.

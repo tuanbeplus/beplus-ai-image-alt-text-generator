@@ -15,6 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Paginated Media Library browser and alt text generation screen.
+ */
 class BulkGeneratorPage extends AbstractModule {
 
 	/**
@@ -25,7 +28,7 @@ class BulkGeneratorPage extends AbstractModule {
 	}
 
 	/**
-	 * Render page markup.
+	 * Render the page markup.
 	 *
 	 * @return void
 	 */
@@ -35,13 +38,14 @@ class BulkGeneratorPage extends AbstractModule {
 		}
 
 		$settings = beplus_ai_image_alt_text_generator_get_settings();
-		/** @var ProviderRegistry $registry */
+
+		// The registry resolves the saved provider; it never substitutes one.
 		$registry      = $this->container->get( ProviderRegistry::class );
 		$provider      = $registry->get_active_provider();
 		$is_configured = $provider && $provider->is_configured();
 		$can_clear     = function_exists( 'wp_get_environment_type' ) && 'production' !== wp_get_environment_type();
 
-		$per_page = min( 500, max( 1, (int) ( $settings['images_per_page'] ?? 50 ) ) );
+		$per_page         = min( 500, max( 1, (int) ( $settings['images_per_page'] ?? 50 ) ) );
 		$per_page_options = array( 25, 50, 100, 200, 500 );
 
 		if ( ! in_array( $per_page, $per_page_options, true ) ) {
@@ -89,11 +93,16 @@ class BulkGeneratorPage extends AbstractModule {
 							placeholder="<?php esc_attr_e( 'File name, title or product name', 'beplus-ai-image-alt-text-generator' ); ?>">
 					</div>
 
-					<div class="beplus-filter-field beplus-filter-field--checkbox">
-						<label class="beplus-checkbox-label" for="media_missing_only">
-							<input style="margin-top: 2px; margin-right: 0;" type="checkbox" id="media_missing_only" value="1" <?php checked( $settings['missing_only'] ); ?>>
-							<span><?php esc_html_e( 'Only images missing alt text', 'beplus-ai-image-alt-text-generator' ); ?></span>
-						</label>
+					<div class="beplus-filter-field">
+						<label for="media_missing_only"><?php esc_html_e( 'Show', 'beplus-ai-image-alt-text-generator' ); ?></label>
+						<select id="media_missing_only" class="beplus-select">
+							<option value="all" <?php selected( empty( $settings['missing_only'] ) ); ?>>
+								<?php esc_html_e( 'All images', 'beplus-ai-image-alt-text-generator' ); ?>
+							</option>
+							<option value="missing" <?php selected( ! empty( $settings['missing_only'] ) ); ?>>
+								<?php esc_html_e( 'Missing alt text only', 'beplus-ai-image-alt-text-generator' ); ?>
+							</option>
+						</select>
 					</div>
 
 					<div class="beplus-filter-field">
@@ -231,6 +240,12 @@ class BulkGeneratorPage extends AbstractModule {
 					<nav class="beplus-pagination__nav" id="pagination-nav" aria-label="<?php esc_attr_e( 'Media pages', 'beplus-ai-image-alt-text-generator' ); ?>"></nav>
 				</div>
 			</div>
+
+			<button type="button" class="beplus-scroll-top" id="beplus-scroll-top" hidden
+				aria-label="<?php esc_attr_e( 'Back to top of the image table', 'beplus-ai-image-alt-text-generator' ); ?>"
+				title="<?php esc_attr_e( 'Back to top', 'beplus-ai-image-alt-text-generator' ); ?>">
+				<?php echo beplus_ai_image_alt_text_generator_icon( 'up' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			</button>
 		</div>
 		<?php
 	}

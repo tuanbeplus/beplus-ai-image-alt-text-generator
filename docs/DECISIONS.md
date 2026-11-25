@@ -74,14 +74,14 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 **Consequence:** Never rely on the prompt alone. The validator runs for every provider and records `flags` on the result row.
 
-## D-009 — Model identifiers are free text with discovery
+## D-009 — Model identifiers are free text
 
-**Status:** Active
-**Decision:** The UI stores an arbitrary model string; a `Reload Models` button discovers available models (API key first, WordPress Connectors second, static fallback third).
+**Status:** Active (the discovery half is superseded by D-038)
+**Decision:** The UI stores an arbitrary model string, and manual entry stays available on every provider card (D-038). The `Reload Models` button and per-page discovery are gone; the dropdown is rendered from the bundled `Providers\ModelCatalog`.
 
-**Why:** Google retires models frequently (`gemini-1.5-flash`, `gemini-2.5-flash` both became unavailable for new keys).
+**Why:** Google retires models frequently (`gemini-1.5-flash`, `gemini-2.5-flash` both became unavailable for new keys), so the stored id must never be validated against a hard-coded list before an API call.
 
-**Consequence:** Do not validate the stored model against `get_models()` before calling the API. `get_models()` is reference data only.
+**Consequence:** Do not validate the stored model against `get_models()` before calling the API. `get_models()` is reference data only. A saved id that is missing from the catalogue is appended to the dropdown instead of being reset.
 
 ## D-022 — A bundled Gemini key is the free default
 
@@ -248,15 +248,17 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 **Consequence:** Nothing registers in `add_meta_boxes`, so the product and post edit screens have no Beplus panel. The bundle still loads on those screens, but only to power the Media Library modal button below the alt field (see D-030). `wc_get_product()` gallery lookups tied to the box are gone. If per-product generation is wanted again, build it on `/batch/generate` with a review step instead of a one-click write.
 
-## D-030 — UI icons are inline SVG, not dashicons
+## D-030 — UI icons are dashicons
 
-**Status:** Active
+**Status:** Active (supersedes the inline-SVG experiment of the same day)
 
-**Decision:** `includes/icons.php` is the only icon source: `beplus_ai_image_alt_text_generator_icon()` returns a 24 px line glyph (1.8 stroke, round caps, `currentColor`) and `..._icon_data_uri()` feeds the admin menu. The set is `sparkles`, `search`, `refresh`, `play`, `settings`, `cloud`, `shield`, `archive`, `alert`, `book`, `image`. Every generate action uses `sparkles`. JS-rendered rows receive the markup through the localized `beplusAltText.icons.sparkles` payload.
+**Decision:** `includes/icons.php` maps semantic names (`sparkles`, `refresh`, `up`, `settings`, …) to WordPress core `dashicons-*` classes and renders them through `beplus_ai_image_alt_text_generator_icon()`. `beplus_ai_image_alt_text_generator_menu_icon()` supplies the `menu_icon` argument. `admin.css` declares `dashicons` as a style dependency.
 
-**Why:** Dashicons mixed with plugin styling looked inconsistent and carried a font request for a handful of glyphs. Inline SVG scales cleanly, inherits the button text color (including the blue hover state) and keeps the generated buttons visually identical to the server-rendered ones.
+**Why:** The custom 24 px line glyphs (1.8 stroke) read as thin and unfamiliar next to core WordPress controls — the author rejected them as ugly. Dashicons are already loaded in the admin, need no extra request, and match every other admin button.
 
-**Consequence:** Do not add `dashicons-*` classes to plugin markup; add the path to `includes/icons.php` and call the helper instead. `AdminMenu` passes a base64 data URI because `menu_icon` accepts one. JS must keep labels in `.beplus-btn-label` so swapping text never removes an icon.
+**Consequence:** Do not hand-write `dashicons-*` class names at call sites: add the semantic name to the map and call the helper, so one change re-skins every button. The old `$size` argument is gone. JS-rendered rows still receive the markup through `beplusAltText.icons.sparkles`, and labels must stay in `.beplus-btn-label` so swapping text never removes the icon.
+
+**Third-party hardening (shipped 2026-11-23):** the plugin runs on arbitrary sites, so `admin/scss/_icons.scss` is the single place that owns dashicon rendering. The base rule must be `.dashicons.beplus-icon` — that is the class pair the helper actually emits. A repeated-class selector (`.beplus-icon.beplus-icon.beplus-icon`, specificity 0,3,0) looked more defensive but matched **no element**, so every `--beplus-icon-size` was ignored and the glyphs fell back to core's 20px default on the wrong baseline. Pin the box, font metrics, background and shadow with `!important`, and repeat the guards on `::before` because core paints the glyph there. Size is themed only through `--beplus-icon-size`; partials must not declare `font-size` / `width` / `height` on `.beplus-icon`. Colour stays `inherit` so button hover states keep working.
 
 ## D-031 — The generator browses the Media Library page by page
 
@@ -302,3 +304,43 @@ Implementation decisions future maintainers should preserve or intentionally sup
 **Why:** One developer session reached ~550k input tokens with almost none of it spent on code. Measuring the session database showed 11 `read` calls that embedded screenshots as base64 — 2.3 MB, ~582k tokens, ~106% of the reported figure. The screenshots cost almost nothing to *take* (~2.7k tokens of command output); the cost is embedding them, because the data URI stays in the conversation and is re-sent with every later request. `shot.png` was read twice, which doubled it. No rule ever asked for screenshots.
 
 **Consequence:** Visual/behavioural confidence comes from structural assertions, not pixels. `bin/verify.php` renders the generator page, all six settings tabs and the backup viewer and asserts ids, ordering and column counts (78 checks), which also catches regressions a screenshot only showed by eye. When a change is genuinely visual (spacing, colour, hover), say so plainly and leave it to the user instead of inventing a verification.
+
+## D-035 — Parallel generation is a browser-side request pool
+
+**Status:** Active (refines D-027)
+
+**Decision:** The generator keeps up to `concurrency` (1–6, default 5) independent `POST /batch/generate` requests in flight. A small pool in `bulk-generator.js` (`pump()` / `launchChunk()` / `maybeFinish()` / `drainAndFinish()`) starts a worker only while a slot is free, so each request still carries its own 15 s budget and its own chunk of `batch_size` IDs. No request is made longer than it was before.
+
+**Why:** A 50–100 image run took 3–5 minutes because the browser sent one chunk at a time and each vision call blocks for 2–5 s. Parallel independent requests cut that roughly 5× without the risks of a server-side `curl_multi` implementation (which would have to break `ProviderInterface` into a two-phase build/parse contract across eight providers and still could not be interrupted by the time budget).
+
+**Consequence:** The browser limit, not the server, decides the ceiling: HTTP/1.1 opens ~6 connections per host, so `concurrency` is clamped to 6 and values above that only queue. Snapshot creation is claimed by the first request (`snapshotClaimed`) and must not be repeated per worker. A rate limit is a run-level condition: `BatchProcessor` reports `error_kind: 'rate_limit'` plus `retry_after`, `BatchController` returns `cooldown`, and the pool holds every slot until it expires instead of counting it towards the five-consecutive-failure guard. A `Retry-After` longer than `BatchProcessor::MAX_INLINE_RETRY_WAIT` (5 s) is never slept inside the request — it is handed back to the pool, because sleeping 30 s in a 15 s-budget request overshoots the cap and blocks every other slot. `beginRun()` restores the configured concurrency, because a single-row run forces 1 and must not leave the next bulk run sequential.
+
+## D-036 — Rate limits are read from the HTTP status, not the message
+
+**Status:** Active (fixes a dead retry path)
+
+**Decision:** `AbstractProvider::post_json()` returns `status` and `retry_after` on every result, `generate_alt_text()` forwards both, and `AbstractProvider::is_rate_limited()` decides from the status first (falling back to the known provider wording). `BatchProcessor` retries with the `Retry-After` delay when the API sent one, and only retries transient failures (status 0 or 5xx, timeouts) — a 400 is never retried.
+
+**Why:** The previous check was `strpos( $gen_result['error'], '429' )`, but every provider replaces `API error (429): …` with the API's own `error.message` ("quota exceeded", "rate limit reached", "Number of requests has exceeded"), none of which contains the code. The retry therefore never fired, so a rate limit became a permanent `error` row and could trip the five-failure guard.
+
+**Consequence:** Never decide a retry from a human-readable message when the HTTP status is available. `Retry-After` is parsed as seconds or an HTTP date and capped at 120 s; a 429 without the header waits 5 s, a non-429 without it waits 0. `bin/test-rate-limit.php` drives the whole path with a stub provider and `bin/test-pool.mjs` / `bin/test-pool-edge.mjs` cover the pool algorithm.
+
+## D-038 — Model lists are bundled, not discovered at render time
+
+**Status:** Active (supersedes the discovery behaviour of D-009)
+
+**Decision:** `Providers\ModelCatalog` holds the model ids the settings screen offers, as `provider => (model_id => label)`. Every model dropdown is rendered server-side from that list. The Providers tab makes **no** outbound request, has no `Reload Models` button, and the settings bundle no longer calls `REST\ModelController`. The saved model is appended to the list when it is missing, so a hand-typed id survives a save. `custom` has no list at all: its endpoint belongs to the user, so that card is manual entry only. `REST\ModelController` remains, but only as release tooling that reports what a gateway currently exposes with `is_vision_model()` applied.
+
+**Why:** Runtime discovery made the dropdown depend on the moment the page loaded: an expired key, a 429, a transient timeout, or a key not yet saved each produced a different list, and the UI had to carry a spinner, a "Reload" affordance and a manual fallback for every provider. The list also had to be re-fetched before the first save, which meant the settings page could not be rendered without network access. A curated static list is identical on every install, can be reviewed in a diff, and lets the release decide which models are offered.
+
+**Consequence:** Only vision-capable chat models may be added: a text-only or image-generation model fails the generation with `invalid_media`, and five such failures in a row abort a run (D-032). `bin/verify.php` asserts that no catalogue id matches the banned families (`embedding`, `-image`, `codex`, `coder`, `reasoner`, `thinking`, `tts`, `dall-e`, `imagen`, `veo`, `lyria`, `sora`). Refreshing the list is a release step: call `POST /models` for the provider, filter the ids already applied by `is_vision_model()`, update `ModelCatalog::all()`, and bump the plugin version. Do not reintroduce a discovery request on page load, and do not delete the manual-entry path — it is how a model released between two plugin versions is still usable. The catalogue is filterable through `beplus_alt_text.model_catalog`.
+
+## D-037 — SVG and AVIF are converted or skipped, never sent raw
+
+**Status:** Active
+
+**Decision:** `Engine\ImageEncoder` gates every attachment against `VISION_MIME_TYPES` (`image/png`, `image/jpeg`, `image/webp`, `image/gif`). Anything else goes through `convert_unsupported()` before a request is built: AVIF/HEIC and other raster formats are decoded with GD (then Imagick) and re-encoded as JPEG (opaque) or PNG (has alpha), downscaled to 768 px; SVG is rasterised with Imagick when present. When it is not, `svg_description()` reads the **whole document** — `<title>`, `<desc>`, `<text>`/`<tspan>`/`<textPath>`, `aria-label`/`aria-labelledby`, Illustrator/Inkscape `<metadata>` (`dc:title`, `dc:description`, `dc:subject`), human words from `id`/`class`, shape kinds, plain colour names and orientation — and that becomes the alt text with no API call. A format that cannot be converted *and* has nothing readable returns `error_kind: 'unsupported'`, which is **not** counted towards the five-consecutive-failure guard.
+
+**Why:** `wp_attachment_is_image()` returns true for `image/svg+xml` and `image/avif`, so both were offered in the media browser and sent as `data:image/svg+xml;base64,…`. OpenAI, Gemini and Anthropic all reject those MIME types with `{"code":"invalid_media"}` ("An image or video URL did not return that kind of media"). Base64 does not help: the problem is the format, not the transport. Reading only `<title>`/`<desc>`/`<text>` left every icon that has none of them with a hard error on hosts without Imagick, which is most shared hosting.
+
+**Consequence:** A converted payload exists only in memory, so `encode_attachment()` returns an empty `url` for it and the providers must use `data_uri` — that is already how the `send_as_base64` / local-host branch works. A structural description ("blue rectangular vector graphic, square format") is a last resort and only appears when the author left no words at all. Do not remove the gate to "let the API decide": one unsupported file used to abort a whole run after five failures. `bin/test-unsupported-formats.php` covers the matrix and creates its own throwaway attachments, and `bin/verify.php` asserts the whitelist plus every SVG parsing surface.

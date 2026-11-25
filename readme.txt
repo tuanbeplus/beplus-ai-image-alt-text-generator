@@ -1,8 +1,8 @@
 === Beplus AI Image Alt Text Generator ===
 Contributors: beplusthemes
-Tags: alt text, image alt, ai alt text, seo, woocommerce, accessibility
+Tags: alt text, image alt, ai alt text, seo, woocommerce
 Requires at least: 6.0
-Tested up to: 6.7
+Tested up to: 7.1
 Requires PHP: 7.4
 Stable tag: 1.0.0
 License: GPLv2 or later
@@ -21,12 +21,12 @@ Missing alt text hurts both search engine visibility (Google Image Search, Answe
 = Key Features =
 
 * **Multi-Provider AI Vision Support:**
-  * **Google Gemini:** automatically discovers every available Gemini model (Flash / Pro) for your API key or WordPress Native Connectors.
+  * **Google Gemini:** a curated list of Gemini Flash and Pro vision models ships with the plugin and is refreshed in each release.
   * **OpenAI:** GPT-4o, GPT-4o-mini Vision.
   * **Anthropic:** Claude 3.5 Sonnet, Claude 3 Haiku.
   * **Command Code (commandcode.ai):** one key for Claude, GPT, Gemini and open models via the OpenAI-compatible Provider API.
-  * **DeepSeek, Grok (xAI) and OpenRouter:** OpenAI-compatible vision endpoints, with model discovery.
-  * **Custom Provider:** point the plugin at any OpenAI-compatible endpoint (base URL + key + model) and discover its models.
+  * **DeepSeek, Grok (xAI) and OpenRouter:** OpenAI-compatible vision endpoints with bundled model lists.
+  * **Custom Provider:** point the plugin at any OpenAI-compatible endpoint (base URL + key + model).
 * **Context-Aware Enrichment:** Intelligently fetches product titles, category hierarchies, product attributes, page titles, and filenames before asking AI to describe the image.
 * **Smart Roles Discovery:** Distinguishes between WooCommerce Featured Images, Gallery Images, Category Thumbnails, and Page Hero banners.
 * **Strict Brand & Legal Rule Enforcement:** Set prohibited keywords (e.g. `authentic`, `replica`, `official`) and enforce approved vocabulary.
@@ -60,11 +60,14 @@ The plugin provides extensive filters:
 Yes. While it features deep context-aware integration for WooCommerce products and categories, it works seamlessly with standard WordPress posts, pages, and media attachments.
 
 = Does it overwrite existing alt text? =
-By default the table shows only images missing alt text; untick **Only images missing alt text** to see the whole library. Existing alt text is never overwritten unless you generate for that image, and the plugin creates a JSON backup before its first write so you can rollback anytime.
+By default the table shows only images missing alt text; switch **Show** to **All images** to see the whole library. Existing alt text is never overwritten unless you generate for that image, and the plugin creates a JSON backup before its first write so you can rollback anytime.
 
 = Which AI models should I use? =
 
-Use a vision model that writes the answer directly: `gemini-3.5-flash-lite`, `gpt-4o-mini`, or `claude-3-5-haiku`. Skip models whose name contains thinking, reasoner, medium, pro, o1, or o3. Those spend the token budget on hidden reasoning and return an empty alt text. Raising Max Output Tokens does not fix that.
+The model dropdown on each provider card lists the vision models bundled with this plugin version, so pick one from the list. Use a model that writes the answer directly: `gemini-3.5-flash-lite`, `gpt-4o-mini`, or `claude-3-5-haiku`. Skip models whose name contains thinking, reasoner, medium, pro, o1, or o3. Those spend the token budget on hidden reasoning and return an empty alt text. Raising Max Output Tokens does not fix that.
+
+= Can I use a model that is not in the list? =
+Yes. Every card has a **Switch to manual model entry** link: type any model id the provider accepts and save. The dropdown list is refreshed with each plugin update; manual entry is how you use a model released in between.
 
 = Does it work on libraries with thousands of images? =
 Yes. The table is a paginated media browser: each page is one request that costs a handful of database queries no matter how large the library is, and you can show 25 to 500 images per page. A 20,000-image library loads page 1 as fast as a 200-image one.
@@ -73,7 +76,7 @@ Yes. The table is a paginated media browser: each page is one request that costs
 Yes. The search box matches the attachment title, the uploaded file name, the title of the post or product the image is the featured image of, and the title of the post the image is attached to.
 
 = How do I process thousands of images faster? =
-Generation runs in the admin tab in small, time-boxed requests: each request handles as many images as it can in about 15 seconds (always at least one) and hands the rest back, so no single request hits a PHP or proxy timeout. **Generate All** works through every image matching the current filter. Keep **Only images missing alt text** ticked: generated images leave the list, so if the tab is closed or the run is interrupted you can reload the page and simply press **Generate All** again to continue with what is left. A 7,000-image library can take hours — start it and leave the tab open. Do not run the same batch in two tabs at once.
+Generation runs in the admin tab in small, time-boxed requests: each request handles as many images as it can in about 15 seconds (always at least one) and hands the rest back, so no single request hits a PHP or proxy timeout. **Generate All** works through every image matching the current filter. Keep the **Show** filter on **Missing alt text only**: generated images leave the list, so if the tab is closed or the run is interrupted you can reload the page and simply press **Generate All** again to continue with what is left. A 7,000-image library can take hours — start it and leave the tab open. Do not run the same batch in two tabs at once.
 
 = Does it work on local development sites like Local by Flywheel? =
 Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Image Encoding** option in Settings. The image bytes are sent directly to the Vision API securely. On non-production sites the Bulk Generator also shows a **Clear alt text matching this filter** button so you can re-run tests; it snapshots first and only deletes attachment alt text.

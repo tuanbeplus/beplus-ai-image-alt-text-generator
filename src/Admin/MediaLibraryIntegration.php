@@ -52,15 +52,20 @@ class MediaLibraryIntegration extends AbstractModule {
 		$alt_text = get_post_meta( $post_id, '_wp_attachment_image_alt', true );
 
 		echo '<div class="beplus-media-col" id="beplus-col-' . esc_attr( $post_id ) . '">';
+
+		// Existing alt text needs no action here: the button is only offered for
+		// images that are actually missing one, so the column cannot be used to
+		// overwrite text that is already in place.
 		if ( ! empty( $alt_text ) ) {
 			echo '<span class="beplus-alt-preview">' . esc_html( $alt_text ) . '</span>';
 		} else {
 			echo '<span class="beplus-badge beplus-badge-danger">' . esc_html__( 'Missing Alt Text', 'beplus-ai-image-alt-text-generator' ) . '</span>';
+
+			echo '<br><button type="button" class="button button-medium beplus-quick-gen-btn" data-attachment-id="' . esc_attr( $post_id ) . '" style="margin-top:4px;">';
+			echo beplus_ai_image_alt_text_generator_icon( 'sparkles' ) . '<span class="beplus-btn-label">' . esc_html__( 'Generate AI Alt', 'beplus-ai-image-alt-text-generator' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '</button>';
 		}
 
-		echo '<br><button type="button" class="button button-medium beplus-quick-gen-btn" data-attachment-id="' . esc_attr( $post_id ) . '" style="margin-top:4px;">';
-		echo beplus_ai_image_alt_text_generator_icon( 'sparkles' ) . '<span class="beplus-btn-label">' . esc_html__( 'Generate AI Alt', 'beplus-ai-image-alt-text-generator' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '</button>';
 		echo '</div>';
 	}
 

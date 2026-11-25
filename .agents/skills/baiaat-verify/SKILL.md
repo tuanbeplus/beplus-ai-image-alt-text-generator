@@ -25,6 +25,10 @@ specific to your change still needs a real bootstrap script or REST call.
 ```bash
 php bin/verify.php            # settings, media browser, routes, admin renders
 php bin/verify.php --writes   # adds backup create/delete
+php bin/test-rate-limit.php   # 429 / Retry-After path, stub provider, no credits
+php bin/test-unsupported-formats.php  # SVG / AVIF conversion matrix
+node bin/test-pool.mjs        # request-pool scheduling
+node bin/test-pool-edge.mjs   # stop / cooldown / drain edge cases
 ```
 
 Exit code is non-zero on any failure, so it is the default gate before reporting.
@@ -112,14 +116,27 @@ $ours   = array_filter( $routes, fn( $r ) => 0 === strpos( $r, '/beplus-ai-image
 //         logs, logs/clear
 ```
 
-## 6. Models endpoint
+## 6. Model catalogue (no discovery)
+
+The settings UI never fetches models (D-038). Assert the catalogue instead:
+
+```php
+$catalog = \BeplusAiImageAltTextGenerator\Providers\ModelCatalog::all();
+// expect: gemini/openai/anthropic/commandcode/deepseek/grok/openrouter present,
+//         'custom' absent; every id is a vision chat model
+var_dump( \BeplusAiImageAltTextGenerator\Providers\ModelCatalog::for_provider( 'gemini', 'not-in-list' ) );
+// expect: the unknown id is appended as "<id> (current)"
+```
+
+`REST\ModelController` is release tooling only. Use it to refresh the catalogue, not
+to render the page:
 
 ```php
 $c   = new \BeplusAiImageAltTextGenerator\REST\ModelController();
-$req = new WP_REST_Request( 'POST', '/x' );
-$req->set_param( 'provider', 'gemini' );
+$req = new WP_REST_Request( 'GET', '/x' );
+$req->set_param( 'provider', 'commandcode' );
 $data = $c->get_available_models( $req )->get_data();
-// expect ok=true, count>0, first id 'gemini-flash-latest'
+// expect ok=true, and every id vision-capable (no '-image', 'coder', 'reasoner'...)
 ```
 
 ## 7. Settings page render

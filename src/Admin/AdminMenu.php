@@ -15,6 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Registers the top-level "Beplus Alt Text" menu and its two submenus.
+ */
 class AdminMenu extends AbstractModule {
 
 	/**
@@ -37,15 +40,15 @@ class AdminMenu extends AbstractModule {
 			'manage_options',
 			'beplus-ai-image-alt-text-generator',
 			array( $this, 'render_bulk_generator' ),
-			beplus_ai_image_alt_text_generator_icon_data_uri( 'image' ),
+			beplus_ai_image_alt_text_generator_menu_icon( 'image' ),
 			58
 		);
 
-		// Submenu 1: Bulk Generator (default).
+		// Submenu 1: Alt Bulk Generator (default).
 		add_submenu_page(
 			'beplus-ai-image-alt-text-generator',
-			__( 'Bulk Generator', 'beplus-ai-image-alt-text-generator' ),
-			__( 'Bulk Generator', 'beplus-ai-image-alt-text-generator' ),
+			__( 'Alt Bulk Generator', 'beplus-ai-image-alt-text-generator' ),
+			__( 'Alt Bulk Generator', 'beplus-ai-image-alt-text-generator' ),
 			'manage_options',
 			'beplus-ai-image-alt-text-generator',
 			array( $this, 'render_bulk_generator' )

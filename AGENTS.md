@@ -134,14 +134,14 @@ Newest first. **Hard cap: 8 lines, one line per change, max ~200 characters each
 the oldest line when adding one. Detail belongs in `docs/DECISIONS.md` (the *why*) and in
 the code itself.
 
+- **2026-11-25** — Plugin Check pass: 13 `translators:` comments, `unlink()`→`wp_delete_file()`, DB/hook false positives suppressed with reasons, `Tested up to: 7.1`, `*.md` kept out of the zip.
+- **2026-11-25** — API Providers: sidebar TOC, Custom card moved to 2nd, "Active" badge next to the status pill; model lists now bundled in `Providers\ModelCatalog` (no discovery, no Reload button). D-038.
+- **2026-11-25** — Generator Reload now clears and hides the run monitor (refused mid-run); toolbar "Only images missing alt text" checkbox became a "Show" select. 117 checks.
+- **2026-11-23** — Media Library column's "Generate AI Alt" button now renders only for images with no alt text. `bin/verify.php` asserts both states (111 checks).
+- **2026-11-23** — SVG/AVIF never reach the API: AVIF is rasterised, SVG reads the whole document (ARIA, metadata, ids, shapes, colours) before giving up. D-037.
+- **2026-11-23** — Generation runs a browser pool of 5 concurrent requests (`concurrency` 1–6 setting); rate limits use the HTTP status + `Retry-After` and hold the pool. D-035/D-036.
 - **2026-11-23** — Verification is text-only (D-034): agents never screenshot or read images; `bin/verify.php` asserts rendered markup instead. A 550k-token session was almost entirely embedded screenshots.
-- **2026-11-20** — Run monitor reports results honestly (Succeeded/Errors, red bar when nothing worked) stops on a config error and after 5 consecutive failures; provider guard blocks a run with no API key. Backup "View file", `vintage` preset removed, SCSS split into partials.
-- **2026-11-20** — Generate All now follows the table order (keyset cursor over the sort column + ID) instead of walking IDs upwards. D-033.
-- **2026-11-20** — Scan replaced by a paginated media browser (`/media/query|ids|snapshot|clear-alt`); `Scanner`, `ContentDiscovery`, `AttachmentResolver`, `ScanController` deleted. D-031.
-- **2026-11-19** — Inline SVG icon set (`includes/icons.php`); "Generate alt text" button in the media modal and attachment edit screen. D-030.
-- **2026-11-19** — Product editor metabox removed entirely; `max_output_tokens` default 5000. D-029.
-- **2026-11-19** — Generation is browser-only, time-boxed to 15 s per request, resumable via the `missing_only` filter. D-027.
-- **2026-11-19** — Selected provider is never silently substituted; a missing key is a hard error. D-028.
+- **2026-11-23** — Icons are dashicons again (D-030 superseded): semantic names in `includes/icons.php` map to `dashicons-*`; floating back-to-top button on the generator; submenu renamed "Alt Bulk Generator".
 
 ---
 

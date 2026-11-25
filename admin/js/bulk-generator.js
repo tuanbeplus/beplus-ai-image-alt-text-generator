@@ -16,38 +16,46 @@
 ( function ( $ ) {
 	'use strict';
 
-	var state = {
-		running: false,
-		cancelled: false,
-		queue: [],
-		total: 0,
-		done: 0,
-		startTime: 0,
-		batchSize: 25,
-		snapshotDone: false,
-		singleRow: false,
-		singleRowId: 0,
-		page: 1,
-		perPage: 50,
-		search: '',
-		missingOnly: true,
-		orderby: 'date',
-		order: 'desc',
-		totalPages: 0,
-		libraryTotal: 0,
-		statuses: {},
-		successCount: 0,
-		errorCount: 0,
-		consecutiveErrors: 0,
-		stopReason: '',
-		allOut: false,
-		cursor: null,
-		cursorDone: false,
-		runningChunk: false,
-		loading: false,
-		lastRowCount: 0,
-		lastBodyHeight: 0
-	};
+		var state = {
+			running: false,
+			cancelled: false,
+			queue: [],
+			total: 0,
+			done: 0,
+			startTime: 0,
+			batchSize: 25,
+			snapshotDone: false,
+			singleRow: false,
+			singleRowId: 0,
+			snapshotClaimed: false,
+			snapshotIds: [],
+			page: 1,
+			perPage: 50,
+			search: '',
+			missingOnly: true,
+			orderby: 'date',
+			order: 'desc',
+			totalPages: 0,
+			libraryTotal: 0,
+			statuses: {},
+			successCount: 0,
+			errorCount: 0,
+			consecutiveErrors: 0,
+			stopReason: '',
+			allOut: false,
+			cursor: null,
+			cursorDone: false,
+			loading: false,
+			lastRowCount: 0,
+			lastBodyHeight: 0,
+			// Parallel requests. Each one is an independent, time-boxed
+			// `batch/generate` call, so the pool raises throughput without
+			// making any single request longer.
+			concurrency: 5,
+			inFlight: 0,
+			cooldownUntil: 0,
+			cooldownTimer: null
+		};
 
 	/**
 	 * Stop a run after this many failures in a row.
@@ -56,6 +64,23 @@
 	 * provider, not bad luck on a few images.
 	 */
 	var MAX_CONSECUTIVE_ERRORS = 5;
+
+	/**
+	 * Hard cap on parallel requests.
+	 *
+	 * Browsers open ~6 connections per host on HTTP/1.1, and a vision API call
+	 * costs several seconds, so more than 6 in flight only queues in the browser
+	 * while multiplying the chance of a provider rate limit.
+	 */
+	var MAX_CONCURRENCY = 6;
+
+	/**
+	 * Concurrency from the settings, restored at the start of every run.
+	 *
+	 * A single-row run temporarily forces 1; without this copy the next bulk run
+	 * would inherit that and silently stay sequential.
+	 */
+	var configuredConcurrency = 5;
 
 	var searchTimer = null;
 
@@ -75,9 +100,9 @@
 	};
 
 	/**
-	 * Sparkles markup shared by every generate button.
+	 * Sparkles dashicon shared by every generate button.
 	 *
-	 * @return {string} SVG markup, or an empty string.
+	 * @return {string} Icon markup, or an empty string.
 	 */
 	function rowIcon() {
 		return ( beplusAltText.icons && beplusAltText.icons.sparkles ) ? beplusAltText.icons.sparkles : '';
@@ -117,12 +142,19 @@
 		// The server sends the saved chunk size; without this the queue always
 		// used the hard-coded default and ignored the setting.
 		state.batchSize = parseInt( beplusAltText.settings.batch_size, 10 ) || 10;
+
+		// One row is pointless to parallelise, and the localized value lets the
+		// setting be lowered without a rebuild.
+		var requested = parseInt( beplusAltText.settings.concurrency, 10 );
+		configuredConcurrency = requested > 0 ? Math.min( MAX_CONCURRENCY, requested ) : 5;
+		state.concurrency = configuredConcurrency;
 		initToolbar();
 		initTableSelection();
 		initGeneration();
 		initQuickButtons();
 		initClearAlt();
 		initMediaAltButtons();
+		initScrollTop();
 
 		loadPage( state.page, { pushUrl: false } );
 	} );
@@ -143,7 +175,7 @@
 		state.perPage = parseInt( $( '#media_per_page' ).val(), 10 ) || 50;
 		state.search = params.get( URL_PARAM.search ) || '';
 		state.missingOnly = params.get( URL_PARAM.missing ) === null
-			? $( '#media_missing_only' ).is( ':checked' )
+			? 'missing' === $( '#media_missing_only' ).val()
 			: params.get( URL_PARAM.missing ) === '1';
 
 		var orderParts = String( $( '#media_orderby' ).val() || 'date|desc' ).split( '|' );
@@ -166,7 +198,7 @@
 		}
 
 		$( '#media_search' ).val( state.search );
-		$( '#media_missing_only' ).prop( 'checked', state.missingOnly );
+		$( '#media_missing_only' ).val( state.missingOnly ? 'missing' : 'all' );
 		$( '#media_orderby' ).val( state.orderby + '|' + state.order );
 		$( '#media_per_page' ).val( String( state.perPage ) );
 	}
@@ -229,7 +261,7 @@
 		} );
 
 		$( '#media_missing_only' ).on( 'change', function () {
-			state.missingOnly = $( this ).is( ':checked' );
+			state.missingOnly = 'missing' === $( this ).val();
 			loadPage( 1 );
 		} );
 
@@ -247,6 +279,12 @@
 
 		$( '#btn-reload-media' ).on( 'click', function ( e ) {
 			e.preventDefault();
+
+			// Refuse while a run is writing: resetting the monitor would desync it.
+			if ( ! resetRunMonitor() ) {
+				return;
+			}
+
 			loadPage( state.page );
 		} );
 
@@ -587,7 +625,9 @@
 	 */
 	function updateMissingOnlyHint() {
 		var $hint = $( '#pagination-summary' );
+
 		if ( state.missingOnly ) {
+			$hint.removeClass( 'is-warning' ).removeAttr( 'title' );
 			return;
 		}
 
@@ -619,7 +659,7 @@
 				}
 
 				$row.find( '.beplus-col-status' ).html( '<span class="beplus-badge beplus-badge-success">' + esc( beplusAltText.i18n.saved ) + '</span>' );
-				$row.find( '.beplus-row-gen-btn' ).removeClass( 'button-primary' ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.regenerate );
+				$row.find( '.beplus-row-gen-btn' ).removeClass( 'button-primary' ).addClass( 'is-regenerate' ).find( '.beplus-btn-label' ).text( beplusAltText.i18n.regenerate );
 			} else if ( 'error' === status ) {
 				$row.find( '.beplus-col-status' ).html( '<span class="beplus-badge beplus-badge-danger">' + esc( beplusAltText.i18n.error ) + '</span>' );
 			}
@@ -690,6 +730,11 @@
 		$( '#btn-cancel-generating' ).on( 'click', function ( e ) {
 			e.preventDefault();
 			state.cancelled = true;
+			$( this ).prop( 'disabled', true );
+
+			// Nothing may be in flight (between chunks, or during a cooldown), so
+			// the pool has to be poked or the run would never report.
+			pump();
 		} );
 
 		// Enable "Save" only when the generated text differs from what was stored.
@@ -789,15 +834,27 @@
 		state.allOut = false;
 		state.cursor = null;
 		state.cursorDone = false;
-		state.runningChunk = false;
+		state.inFlight = 0;
+		state.cooldownUntil = 0;
+		state.snapshotClaimed = false;
+		state.snapshotIds = [];
 		state.successCount = 0;
 		state.errorCount = 0;
 		state.consecutiveErrors = 0;
 		state.stopReason = '';
 
+		// Restore the setting: a previous single-row run forces 1 and must not
+		// leave the next bulk run sequential.
+		state.concurrency = configuredConcurrency;
+
+		if ( state.cooldownTimer ) {
+			window.clearTimeout( state.cooldownTimer );
+			state.cooldownTimer = null;
+		}
+
 		if ( ! state.singleRow ) {
 			$( '#progress-container' ).slideDown();
-			$( '#btn-cancel-generating' ).show();
+			$( '#btn-cancel-generating' ).show().prop( 'disabled', false );
 			$( '#btn-generate-all, #btn-generate-selected' ).prop( 'disabled', true );
 			updateProgress();
 		}
@@ -827,12 +884,19 @@
 		state.singleRowId = state.singleRow ? ids[ 0 ] : 0;
 		state.queue = ids.slice();
 
+		// The snapshot must cover the whole selection, not just the first chunk
+		// that happens to send it.
+		state.snapshotIds = ids.slice();
+
+		// A single row never needs a pool; keep it to one request so the row
+		// does not race itself into two writes.
 		if ( state.singleRow ) {
+			state.concurrency = 1;
 			$( '#item-row-' + state.singleRowId ).find( '.beplus-col-gen' ).addClass( 'is-loading' );
 			$( '#item-row-' + state.singleRowId ).find( '.beplus-row-gen-btn, .beplus-row-save-btn' ).prop( 'disabled', true );
 		}
 
-		runChunk( true );
+		pump();
 	}
 
 	/**
@@ -894,9 +958,9 @@
 	function loadCursorChunk() {
 		if ( state.cancelled || state.cursorDone ) {
 			if ( state.cancelled ) {
-				finishGeneration( beplusAltText.i18n.cancelled );
-			} else if ( ! state.queue.length && ! state.runningChunk ) {
-				finishGeneration( beplusAltText.i18n.completed );
+				drainAndFinish( beplusAltText.i18n.cancelled );
+			} else {
+				maybeFinish();
 			}
 			return;
 		}
@@ -939,7 +1003,7 @@
 
 				if ( ! ids.length ) {
 					if ( state.cursorDone ) {
-						finishGeneration( beplusAltText.i18n.completed );
+						maybeFinish();
 					} else {
 						loadCursorChunk();
 					}
@@ -947,7 +1011,7 @@
 				}
 
 				state.queue = ids;
-				runChunk( false );
+				pump();
 			} )
 			.fail( function () {
 				finishGeneration( beplusAltText.i18n.requestFailed );
@@ -955,36 +1019,141 @@
 	}
 
 	/**
-	 * Send the next chunk of the current run.
+	 * Fill the request pool.
 	 *
-	 * @param {boolean} isFirst Whether this is the first chunk of the run.
+	 * Every worker is one independent `batch/generate` call. A worker is only
+	 * started while a slot is free, so the run keeps `concurrency` requests in
+	 * flight without ever making a single request longer than its time budget.
 	 */
-	function runChunk( isFirst ) {
+	function pump() {
 		if ( state.cancelled ) {
-			finishGeneration( beplusAltText.i18n.cancelled );
+			drainAndFinish( beplusAltText.i18n.cancelled );
 			return;
 		}
 
 		if ( state.stopReason ) {
 			state.unprocessed = state.queue.length;
 			state.queue = [];
-			finishGeneration( state.stopReason, 'error' );
+			drainAndFinish( state.stopReason, 'error' );
 			return;
 		}
 
-		if ( state.queue.length === 0 ) {
-			if ( state.allOut && ! state.cursorDone ) {
-				loadCursorChunk();
-				return;
+		// The API asked us to slow down: hold every slot until the cooldown
+		// expires instead of hammering it with the rest of the pool. When there
+		// is nothing left to send, the wait would only delay the final report.
+		if ( state.cooldownUntil > Date.now() && ( state.queue.length > 0 || state.inFlight > 0 ) ) {
+			schedulePump();
+			return;
+		}
+
+		while ( state.inFlight < state.concurrency ) {
+			if ( state.queue.length === 0 ) {
+				break;
 			}
 
-			finishGeneration( beplusAltText.i18n.completed );
+			launchChunk();
+		}
+
+		maybeFinish();
+	}
+
+	/**
+	 * Re-enter the pool after a cooldown, unless the run ended meanwhile.
+	 */
+	function schedulePump() {
+		if ( state.cooldownTimer ) {
 			return;
 		}
 
-		state.runningChunk = true;
+		var wait = Math.max( 0, state.cooldownUntil - Date.now() );
 
+		$( '#progress-current-info' ).html(
+			'<span class="spinner is-active" style="float:none;margin:0 4px;"></span> ' +
+			esc( beplusAltText.i18n.rateLimited || beplusAltText.i18n.generating ) +
+			' (' + Math.ceil( wait / 1000 ) + 's)'
+		);
+
+		state.cooldownTimer = window.setTimeout( function () {
+			state.cooldownTimer = null;
+			pump();
+		}, wait + 50 );
+	}
+
+	/**
+	 * Decide whether the run is over.
+	 */
+	function maybeFinish() {
+		if ( state.cancelled ) {
+			drainAndFinish( beplusAltText.i18n.cancelled );
+			return;
+		}
+
+		if ( state.stopReason ) {
+			state.unprocessed = state.queue.length;
+			state.queue = [];
+			drainAndFinish( state.stopReason, 'error' );
+			return;
+		}
+
+		// Requests still running: they will call back into `pump()`.
+		if ( state.inFlight > 0 ) {
+			return;
+		}
+
+		if ( state.queue.length > 0 ) {
+			pump();
+			return;
+		}
+
+		// "Generate All" streams IDs: fetch the next window.
+		if ( state.allOut && ! state.cursorDone ) {
+			loadCursorChunk();
+			return;
+		}
+
+		finishGeneration( beplusAltText.i18n.completed );
+	}
+
+	/**
+	 * Stop launching and wait for the in-flight requests before reporting.
+	 *
+	 * @param {string} message Final message.
+	 * @param {string} kind    Optional tone.
+	 */
+	function drainAndFinish( message, kind ) {
+		if ( state.cooldownTimer ) {
+			window.clearTimeout( state.cooldownTimer );
+			state.cooldownTimer = null;
+		}
+
+		if ( state.inFlight > 0 ) {
+			// A worker's `always` handler calls `pump()` again, which will see
+			// the cancel/stop flag and come back here once the pool is empty.
+			return;
+		}
+
+		finishGeneration( message, kind );
+	}
+
+	/**
+	 * Send one chunk as its own request.
+	 */
+	function launchChunk() {
 		var chunk = state.queue.splice( 0, state.batchSize );
+
+		if ( ! chunk.length ) {
+			return;
+		}
+
+		// The snapshot is claimed by the first request of the run; parallel
+		// workers must not each create one.
+		var sendSnapshot = ! state.snapshotDone && ! state.snapshotClaimed;
+
+		if ( sendSnapshot ) {
+			state.snapshotClaimed = true;
+		}
+
+		state.inFlight++;
 
 		if ( ! state.singleRow ) {
 			$( '#progress-current-info' ).html(
@@ -992,8 +1161,6 @@
 				esc( beplusAltText.i18n.generating ) + ' (' + chunk.length + ')'
 			);
 		}
-
-		var sendSnapshot = isFirst && ! state.snapshotDone;
 
 		$.ajax( {
 			url: beplusAltText.restUrl + 'batch/generate',
@@ -1004,7 +1171,7 @@
 			data: JSON.stringify( {
 				attachment_ids: chunk,
 				is_first_batch: sendSnapshot,
-				all_target_ids: ( sendSnapshot && ! state.allOut ) ? chunk : [],
+				all_target_ids: ( sendSnapshot && ! state.allOut ) ? ( state.snapshotIds.length ? state.snapshotIds : chunk ) : [],
 				time_budget: 15
 			} ),
 			contentType: 'application/json; charset=utf-8',
@@ -1019,7 +1186,6 @@
 					if ( response && 'config' === response.error_kind ) {
 						state.stopReason = reason;
 						state.unprocessed = chunk.length;
-						finishGeneration( reason, 'error' );
 						return;
 					}
 
@@ -1048,6 +1214,14 @@
 					state.queue = remaining.concat( state.queue );
 				}
 
+				// A rate limit is a run-level condition: hold the pool instead
+				// of counting it as a broken image.
+				var cooldown = parseInt( response.cooldown, 10 ) || 0;
+
+				if ( cooldown > 0 ) {
+					state.cooldownUntil = Math.max( state.cooldownUntil, Date.now() + ( cooldown * 1000 ) );
+				}
+
 				// The server stops a doomed run itself once failures pile up.
 				if ( response.stopped && ! state.stopReason ) {
 					state.stopReason = response.error || beplusAltText.i18n.configError;
@@ -1061,13 +1235,6 @@
 				}
 
 				updateProgress();
-
-				if ( state.stopReason ) {
-					state.unprocessed = state.queue.length;
-					state.queue = [];
-					finishGeneration( state.stopReason, 'error' );
-					return;
-				}
 			} )
 			.fail( function () {
 				markRowsFailed( chunk, beplusAltText.i18n.requestFailed );
@@ -1075,18 +1242,8 @@
 				updateProgress();
 			} )
 			.always( function () {
-				state.runningChunk = false;
-
-				if ( state.cancelled ) {
-					finishGeneration( beplusAltText.i18n.cancelled );
-					return;
-				}
-
-				if ( state.stopReason ) {
-					return;
-				}
-
-				runChunk( false );
+				state.inFlight--;
+				pump();
 			} );
 	}
 
@@ -1138,6 +1295,7 @@
 
 				$row.find( '.beplus-row-gen-btn' )
 					.removeClass( 'button-primary' )
+					.addClass( 'is-regenerate' )
 					.find( '.beplus-btn-label' )
 					.text( beplusAltText.i18n.regenerate );
 			} else {
@@ -1180,6 +1338,62 @@
 	/**
 	 * Update the run monitor: percentage, bar, counters, speed and ETA.
 	 */
+	/**
+	 * Reset the run monitor back to its idle state.
+	 *
+	 * The Reload button re-fetches the table, so the previous run's counters
+	 * ("All images generated.", 100%, Succeeded/Errors) would otherwise stay on
+	 * screen and describe a run that is no longer the current view.
+	 *
+	 * @return {boolean} True when the monitor was reset.
+	 */
+	function resetRunMonitor() {
+		// A reload mid-run would leave the pool writing into rows that are no
+		// longer on screen; refuse instead of silently desyncing the run.
+		if ( state.running ) {
+			showError( beplusAltText.i18n.waitForScan || beplusAltText.i18n.requestFailed );
+			return false;
+		}
+
+		state.done = 0;
+		state.total = 0;
+		state.startTime = 0;
+		state.successCount = 0;
+		state.errorCount = 0;
+		state.consecutiveErrors = 0;
+		state.stopReason = '';
+		state.statuses = {};
+		state.snapshotDone = false;
+		state.snapshotClaimed = false;
+		state.snapshotIds = [];
+		state.cursor = null;
+		state.cursorDone = false;
+
+		$( '#progress-container' ).hide();
+		$( '#progress-current-info' ).empty();
+		$( '#btn-cancel-generating' ).hide().prop( 'disabled', false );
+
+		$( '#progress-percent' ).text( '0%' );
+		$( '#progress-counts' ).text( '0 / 0' );
+		$( '#progress-fill' ).css( 'width', '0%' );
+		$( '#progress-bar' )
+			.attr( 'aria-valuenow', 0 )
+			.removeClass( 'is-all-failed is-partial-failed' );
+
+		$( '#progress-done-count' ).text( '0' );
+		$( '#progress-success-count' ).text( '0' );
+		$( '#progress-error-count' ).text( '0' );
+		$( '#progress-remaining-count' ).text( '0' );
+		$( '#progress-speed' ).text( '—' );
+		$( '#progress-eta' ).text( '—' );
+
+		$( '#progress-success-count, #progress-error-count' )
+			.closest( '.beplus-progress-stat' )
+			.removeClass( 'is-active' );
+
+		return true;
+	}
+
 	function updateProgress() {
 		var pct = state.total > 0 ? Math.min( 100, Math.round( ( state.done / state.total ) * 100 ) ) : 0;
 		var remaining = Math.max( 0, state.total - state.done );
@@ -1311,12 +1525,12 @@
 		state.cancelled = false;
 		state.queue = [];
 		state.allOut = false;
-		state.runningChunk = false;
 
 		$( '.beplus-col-gen.is-loading' ).removeClass( 'is-loading' );
 		$( '.beplus-row-gen-btn, .beplus-row-save-btn' ).prop( 'disabled', false );
 
 		$( '#btn-cancel-generating' ).hide();
+		$( '#btn-cancel-generating' ).prop( 'disabled', false );
 		$( '#btn-generate-all' ).prop( 'disabled', false );
 		updateSelectionCount();
 
@@ -1696,6 +1910,63 @@
 		if ( inModal ) {
 			$alt.trigger( 'change' );
 		}
+	}
+
+	/**
+	 * Floating "back to top" button.
+	 *
+	 * The table can be 500 rows tall, so getting back to the toolbar meant a very
+	 * long scroll. The button tracks the table: it appears once the top of the
+	 * table has scrolled past the viewport top and sits bottom-right.
+	 */
+	function initScrollTop() {
+		var $btn = $( '#beplus-scroll-top' );
+
+		if ( ! $btn.length ) {
+			return;
+		}
+
+		var $anchor = $btn.closest( '.beplus-alt-text-wrap' ).find( '.beplus-table-responsive' );
+		var $toolbar = $btn.closest( '.beplus-alt-text-wrap' ).find( '.beplus-media-toolbar' );
+		var ticking = false;
+
+		// The button ships with `hidden` so a no-JS page never shows a dead
+		// control; from here on the `is-visible` class owns visibility.
+		$btn.removeAttr( 'hidden' );
+
+		function sync() {
+			var anchorTop = $anchor.length ? $anchor[ 0 ].getBoundingClientRect().top : 0;
+
+			$btn.toggleClass( 'is-visible', anchorTop < 0 );
+		}
+
+		function onScroll() {
+			if ( ticking ) {
+				return;
+			}
+
+			ticking = true;
+
+			window.requestAnimationFrame( function () {
+				ticking = false;
+				sync();
+			} );
+		}
+
+		$btn.on( 'click', function ( e ) {
+			e.preventDefault();
+
+			var target = ( $toolbar[ 0 ] || $anchor[ 0 ] );
+
+			if ( target && target.scrollIntoView ) {
+				target.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+			} else {
+				window.scrollTo( 0, 0 );
+			}
+		} );
+
+		$( window ).on( 'scroll resize', onScroll );
+		sync();
 	}
 
 } )( jQuery );

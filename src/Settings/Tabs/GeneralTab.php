@@ -98,6 +98,24 @@ class GeneralTab {
 
 			<tr>
 				<th scope="row">
+					<label for="concurrency"><?php esc_html_e( 'Parallel Requests', 'beplus-ai-image-alt-text-generator' ); ?></label>
+				</th>
+				<td>
+					<select name="<?php echo esc_attr( $opt_key ); ?>[concurrency]" id="concurrency" class="regular-text">
+						<?php foreach ( array( 1, 2, 3, 4, 5, 6 ) as $beplus_parallel ) : ?>
+							<option value="<?php echo esc_attr( $beplus_parallel ); ?>" <?php selected( (int) $settings['concurrency'], $beplus_parallel ); ?>>
+								<?php echo esc_html( $beplus_parallel ); ?>
+							</option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description">
+						<?php esc_html_e( 'How many images are sent to the provider at the same time. Each request still handles one image and keeps its own 15 s budget, so a higher value only finishes the whole run sooner. 1 = one image at a time (safest). 5 is a good balance; 6 is the browser limit for a single host. A free-tier API key may return HTTP 429 above 2–3.', 'beplus-ai-image-alt-text-generator' ); ?>
+					</p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row">
 					<label for="throttle_ms"><?php esc_html_e( 'Request Throttle Delay (ms)', 'beplus-ai-image-alt-text-generator' ); ?></label>
 				</th>
 				<td>

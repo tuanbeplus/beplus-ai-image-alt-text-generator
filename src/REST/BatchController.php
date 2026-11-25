@@ -182,6 +182,7 @@ class BatchController extends \WP_REST_Controller {
 
 		// Generation always persists; there is no dry-run mode.
 		$consecutive_errors = 0;
+		$cooldown           = 0;
 
 		foreach ( $attachment_ids as $attachment_id ) {
 			if ( ! empty( $results ) && ( microtime( true ) - $started_at ) >= $budget ) {
@@ -192,9 +193,22 @@ class BatchController extends \WP_REST_Controller {
 			$item      = BatchProcessor::process_single( $attachment_id, $settings, true );
 			$results[] = $item;
 
+			$kind = (string) ( $item['error_kind'] ?? '' );
+
+			// A rate limit is not a broken image. It must not trip the
+			// "five failures in a row" guard, which exists for a dead provider,
+			// and the browser needs to know to slow down before the next chunk.
+			if ( 'rate_limit' === $kind ) {
+				$cooldown = max( $cooldown, max( 5, (int) ( $item['retry_after'] ?? 0 ) ) );
+			}
+
+			// Neither is a file format the provider cannot read: skipping one SVG
+			// says nothing about the next 200 JPEGs.
+			$counts_as_failure = ( 'rate_limit' !== $kind && 'unsupported' !== $kind );
+
 			if ( 'success' === ( $item['status'] ?? '' ) ) {
 				$consecutive_errors = 0;
-			} else {
+			} elseif ( $counts_as_failure ) {
 				++$consecutive_errors;
 
 				// Five failures in a row means the run cannot succeed; stop
@@ -227,6 +241,9 @@ class BatchController extends \WP_REST_Controller {
 				'success'   => true,
 				'results'   => $results,
 				'remaining' => $remaining,
+				// Seconds the browser should wait before the next chunk when the
+				// provider asked us to slow down. 0 means "send immediately".
+				'cooldown'  => $cooldown,
 			)
 		);
 	}

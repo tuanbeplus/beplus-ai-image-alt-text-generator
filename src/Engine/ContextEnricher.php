@@ -14,7 +14,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Resolves the product / category / page / media context a prompt is built from.
+ *
+ * `bulk_hints()` is the batched version used by the media table (three queries for
+ * a whole page); `enrich()` is the full version used per image during generation.
+ */
 class ContextEnricher {
+
+	// Every query below joins postmeta/termmeta in ways WP_Query cannot express
+	// (D-031). Arguments are bound with $wpdb->prepare(); the cache notices are
+	// accepted because these rows are read once per page render/attachment.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.NoCaching
 
 	/**
 	 * Enrich context for an attachment.
@@ -41,6 +53,7 @@ class ContextEnricher {
 		$wc_context = self::resolve_product_context( $attachment_id, $attachment );
 		if ( ! empty( $wc_context ) ) {
 			$wc_context['filename'] = $filename;
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 			return apply_filters( HookManager::CONTEXT, $wc_context, $attachment_id );
 		}
 
@@ -48,6 +61,7 @@ class ContextEnricher {
 		$cat_context = self::resolve_category_context( $attachment_id );
 		if ( ! empty( $cat_context ) ) {
 			$cat_context['filename'] = $filename;
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 			return apply_filters( HookManager::CONTEXT, $cat_context, $attachment_id );
 		}
 
@@ -55,11 +69,13 @@ class ContextEnricher {
 		$page_context = self::resolve_page_context( $attachment_id, $attachment );
 		if ( ! empty( $page_context ) ) {
 			$page_context['filename'] = $filename;
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 			return apply_filters( HookManager::CONTEXT, $page_context, $attachment_id );
 		}
 
 		// 4. Default / General Post or Media Library image.
 		$default_context = self::resolve_general_context( $attachment_id, $attachment, $filename );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		return apply_filters( HookManager::CONTEXT, $default_context, $attachment_id );
 	}
 
@@ -93,7 +109,7 @@ class ContextEnricher {
 				FROM {$wpdb->postmeta} pm
 				INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
 				WHERE pm.meta_key = '_thumbnail_id'
-				AND CAST(pm.meta_value AS UNSIGNED) IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				AND CAST(pm.meta_value AS UNSIGNED) IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is a generated list of %d, matched by the spread args.
 				...$ids
 			)
 		);
@@ -126,7 +142,7 @@ class ContextEnricher {
 				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = tm.term_id
 				INNER JOIN {$wpdb->terms} t ON t.term_id = tm.term_id
 				WHERE tm.meta_key IN ('thumbnail_id', 'image_id')
-				AND CAST(tm.meta_value AS UNSIGNED) IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				AND CAST(tm.meta_value AS UNSIGNED) IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is a generated list of %d, matched by the spread args.
 				...$ids
 			)
 		);
@@ -150,7 +166,7 @@ class ContextEnricher {
 				"SELECT a.ID AS attachment_id, p.ID AS parent_id, p.post_type, p.post_title
 				FROM {$wpdb->posts} a
 				INNER JOIN {$wpdb->posts} p ON p.ID = a.post_parent
-				WHERE a.ID IN ($placeholders) AND a.post_parent > 0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				WHERE a.ID IN ($placeholders) AND a.post_parent > 0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is a generated list of %d, matched by the spread args.
 				...$ids
 			)
 		);
@@ -407,4 +423,7 @@ class ContextEnricher {
 			'filename'      => $filename,
 		);
 	}
+
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery.NoCaching
 }

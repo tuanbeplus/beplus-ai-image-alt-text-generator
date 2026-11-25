@@ -102,12 +102,14 @@ class GeminiProvider extends AbstractProvider {
 		if ( ! $response['success'] ) {
 			return array(
 				'success' => false,
+				/* translators: %s: error message returned by the Gemini API. */
 				'message' => sprintf( __( 'Gemini connection failed: %s', 'beplus-ai-image-alt-text-generator' ), $response['error'] ),
 			);
 		}
 
 		return array(
 			'success' => true,
+			/* translators: %s: Gemini model identifier that answered the test request. */
 			'message' => sprintf( __( 'Gemini connected successfully with model %s!', 'beplus-ai-image-alt-text-generator' ), $clean_model ),
 		);
 	}
@@ -201,9 +203,11 @@ class GeminiProvider extends AbstractProvider {
 
 		if ( ! $response['success'] ) {
 			return array(
-				'success'  => false,
-				'alt_text' => '',
-				'error'    => $response['error'],
+				'success'     => false,
+				'alt_text'    => '',
+				'error'       => $response['error'],
+				'status'      => (int) $response['status'],
+				'retry_after' => (int) $response['retry_after'],
 			);
 		}
 

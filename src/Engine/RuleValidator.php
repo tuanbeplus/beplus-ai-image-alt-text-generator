@@ -82,6 +82,7 @@ class RuleValidator {
 			$cleaned = self::truncate_text( $cleaned, $max_length );
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		$cleaned = apply_filters( HookManager::GENERATED_ALT, $cleaned, $text, $settings );
 
 		return array(
@@ -111,6 +112,7 @@ class RuleValidator {
 			}
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		return apply_filters( HookManager::PROHIBITED_WORDS, $words, $settings );
 	}
 

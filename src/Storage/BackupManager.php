@@ -96,6 +96,7 @@ class BackupManager {
 			);
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		do_action( HookManager::BACKUP_CREATED, $backup_id, $file_path, count( $items ) );
 
 		return array(
@@ -221,6 +222,7 @@ class BackupManager {
 			}
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		do_action( HookManager::BACKUP_RESTORED, $backup_id, $restored );
 
 		return array(
@@ -240,7 +242,10 @@ class BackupManager {
 		$file_path  = trailingslashit( $backup_dir ) . sanitize_file_name( $backup_id ) . '.json';
 
 		if ( file_exists( $file_path ) ) {
-			return unlink( $file_path );
+			// wp_delete_file() returns void, so the result is read back from disk.
+			wp_delete_file( $file_path );
+
+			return ! file_exists( $file_path );
 		}
 
 		return false;
@@ -258,13 +263,13 @@ class BackupManager {
 		if ( is_array( $files ) ) {
 			foreach ( $files as $file ) {
 				if ( is_file( $file ) ) {
-					unlink( $file );
+					wp_delete_file( $file );
 				}
 			}
 		}
 
 		if ( is_dir( $backup_dir ) ) {
-			@rmdir( $backup_dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			@rmdir( $backup_dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- uploads/ subdirectory owned by this plugin; WP_Filesystem would need credentials on uninstall.
 		}
 	}
 }

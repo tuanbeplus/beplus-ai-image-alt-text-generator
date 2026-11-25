@@ -23,6 +23,9 @@ if ( $beplus_alt_text_cleanup ) {
 	wp_clear_scheduled_hook( 'beplus_alt_text_background_tick' );
 
 	global $wpdb;
+	// The per-user scan state was removed with the scan step (D-031); the delete
+	// stays so an install upgraded from an older release is cleaned up once.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 	$wpdb->delete( $wpdb->usermeta, array( 'meta_key' => 'beplus_alt_text_scan_state' ) );
 	if ( function_exists( 'as_unschedule_all_actions' ) ) {
 		as_unschedule_all_actions( 'beplus_alt_text_background_tick', array(), 'beplus-alt-text' );
@@ -37,11 +40,11 @@ if ( $beplus_alt_text_cleanup ) {
 		if ( is_array( $beplus_alt_text_files ) ) {
 			foreach ( $beplus_alt_text_files as $beplus_alt_text_file ) {
 				if ( is_file( $beplus_alt_text_file ) ) {
-					unlink( $beplus_alt_text_file );
+					wp_delete_file( $beplus_alt_text_file );
 				}
 			}
 		}
-		@rmdir( $beplus_alt_text_dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		@rmdir( $beplus_alt_text_dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- uploads/ subdirectory created by this plugin; WP_Filesystem needs credentials during uninstall.
 	}
 
 	// Remove error logs.
@@ -52,10 +55,10 @@ if ( $beplus_alt_text_cleanup ) {
 		if ( is_array( $beplus_alt_text_log_files ) ) {
 			foreach ( $beplus_alt_text_log_files as $beplus_alt_text_log ) {
 				if ( is_file( $beplus_alt_text_log ) ) {
-					unlink( $beplus_alt_text_log );
+					wp_delete_file( $beplus_alt_text_log );
 				}
 			}
 		}
-		@rmdir( $beplus_alt_text_logs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		@rmdir( $beplus_alt_text_logs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- uploads/ subdirectory created by this plugin; WP_Filesystem needs credentials during uninstall.
 	}
 }

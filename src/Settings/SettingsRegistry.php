@@ -62,6 +62,7 @@ class SettingsRegistry extends AbstractModule {
 			'order'                    => 'desc',
 			'missing_only'             => true,
 			'batch_size'               => 10,
+			'concurrency'              => 5,
 			'throttle_ms'              => 300,
 			'max_output_tokens'        => 5000,
 			'send_as_base64'           => true,
@@ -154,12 +155,17 @@ class SettingsRegistry extends AbstractModule {
 		}
 
 		if ( isset( $input['throttle_ms'] ) ) {
-			$throttle_ms = absint( $input['throttle_ms'] );
+			$throttle_ms              = absint( $input['throttle_ms'] );
 			$sanitized['throttle_ms'] = min( 5000, max( 0, $throttle_ms ) );
 		}
 
+		if ( isset( $input['concurrency'] ) ) {
+			$concurrency              = absint( $input['concurrency'] );
+			$sanitized['concurrency'] = min( 6, max( 1, $concurrency ) );
+		}
+
 		if ( isset( $input['max_output_tokens'] ) ) {
-			$max_tokens = absint( $input['max_output_tokens'] );
+			$max_tokens                     = absint( $input['max_output_tokens'] );
 			$sanitized['max_output_tokens'] = min( 16384, max( 50, $max_tokens ) );
 		}
 

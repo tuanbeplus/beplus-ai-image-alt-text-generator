@@ -71,7 +71,9 @@ class Logger {
 		$file = self::get_file();
 
 		if ( file_exists( $file ) && filesize( $file ) > self::MAX_BYTES ) {
-			@rename( $file, $file . '.1' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			// Rotation of a log file inside uploads/; WP_Filesystem would require
+			// credentials in a request that must stay cheap.
+			@rename( $file, $file . '.1' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename
 		}
 
 		$parts = array(
@@ -124,7 +126,7 @@ class Logger {
 		if ( is_array( $files ) ) {
 			foreach ( $files as $file ) {
 				if ( is_file( $file ) ) {
-					@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					wp_delete_file( $file );
 				}
 			}
 		}

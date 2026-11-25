@@ -76,8 +76,7 @@
 		transition: background 0.15s ease, color 0.15s ease;
 
 		.beplus-icon {
-			width: 17px;
-			height: 17px;
+			--beplus-icon-size: 17px;
 		}
 
 		&:hover,
@@ -100,6 +99,9 @@
 		border-radius: 8px;
 		background: #fff;
 		box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+
+		// Anchor targets must not hide under the WP admin toolbar.
+		scroll-margin-top: 48px;
 	}
 
 	&__card-header {
@@ -176,6 +178,106 @@
 			padding: 16px 10px;
 		}
 	}
+}
+
+// Providers tab: sticky table of contents on the left, cards on the right.
+.beplus-providers-layout {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+
+	@media (width <= 960px) {
+		grid-template-columns: 1fr;
+	}
+}
+
+.beplus-providers-toc {
+	position: sticky;
+	top: 46px;
+	padding: 14px 12px;
+	border: 1px solid #e2e4e7;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+
+	@media (width <= 960px) {
+		position: static;
+	}
+
+	&__title {
+		margin: 0 0 10px;
+		padding: 0 8px;
+		color: $beplus-muted;
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+	}
+
+	&__list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+
+		li {
+			margin: 0;
+		}
+	}
+
+	&__link {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		padding: 7px 8px;
+		border-radius: 6px;
+		color: #3c434a;
+		font-size: 13px;
+		font-weight: 500;
+		text-decoration: none;
+
+		&:hover,
+		&:focus {
+			color: $beplus-primary;
+			background: rgb(0 124 186 / 7%);
+			box-shadow: none;
+		}
+
+		.beplus-active-badge {
+			padding: 2px 8px;
+			font-size: 9px;
+			font-weight: 600;
+		}
+	}
+}
+
+.beplus-providers-cards {
+	min-width: 0;
+}
+
+// "Active" badge. Sits to the right of the connection pill in a card header and
+// inline in the sidebar TOC.
+.beplus-active-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 10px;
+	border-radius: 999px;
+	background: $beplus-primary;
+	color: #fff;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+// Wraps the connection pill and the active badge on the right of a card header.
+.beplus-provider-badges {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
 }
 
 .beplus-alt-switch {

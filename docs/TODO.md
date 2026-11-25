@@ -7,6 +7,14 @@ reproduced (bootstrap script / REST call / DB query), not from reading code alon
 
 ## Open quality work
 
+- [ ] The request pool (D-035) runs `concurrency` requests from one tab. A
+      server-side `Requests::request_multiple()` implementation would remove the
+      browser connection ceiling (~6 per host) and multiply provider-limit
+      headroom, but it needs a two-phase `ProviderInterface` (build / parse) across
+      eight providers. Not started; the browser pool already covers 50–100 image
+      runs in minutes.
+- [ ] `bin/test-pool.mjs` and `bin/test-pool-edge.mjs` are standalone Node scripts,
+      not part of any runner. Wire them into a single `npm test` entry.
 - [ ] Page jumps still use SQL `OFFSET`. Fine at 500 rows/page, but on libraries above
       ~100k images a search filter plus a deep page can be slow. A keyset page mode
       (`after_id` + `before_id`) would remove it; the cursor API already proves the pattern.
@@ -26,11 +34,23 @@ reproduced (bootstrap script / REST call / DB query), not from reading code alon
       smoke test for `media/query → generate (mocked provider)`.
 - [ ] Optional: let the user set the request time budget. It is fixed at 15 s in
       `bulk-generator.js` (server cap 45 s); slow hosts may want a number they can lower.
+      The parallel pool (D-035) is configurable instead, which is the more useful knob.
 - [ ] Bulk "Generate All" over a filtered set of 5 000+ images still takes hours (browser
-      time-boxing, D-027). Throughput, not paging, is the remaining bottleneck.
+      time-boxing, D-027). Concurrent requests (D-035) help request latency; the
+      remaining cost is provider throughput.
 - [ ] CSV export of a completed run.
 - [ ] Per-image rollback from the Backups UI.
-- [ ] WordPress.org Plugin Check pass and screenshot set.
+- [ ] WordPress.org Plugin Check pass and screenshot set. First real scan (2026-11-25)
+      reported 57 errors / 82 warnings, but it scanned the source tree rather than the
+      release zip: 51 of those are in `bin/`, agent docs and config files that
+      `.distignore` excludes. Fixed in the same pass: 13 missing `translators:` comments,
+      `unlink()` → `wp_delete_file()` (5), `rmdir()`/`rename()` suppressed with a reason,
+      `DynamicHooknameFound` (18) and the false-positive DB notices suppressed inline,
+      `Tested up to: 7.1`, 5 readme tags, and `*.md` added to `.distignore` so a local
+      report can never ship. **The remaining actionable item is the `DirectIntegration`
+      warning (23 hits):** Plugin Check recommends `wp_ai_client_prompt()` (WP 7.0+), which
+      cannot replace direct calls while `Requires at least: 6.0`. Either document the
+      choice in readme or add a ninth provider backed by the WP AI Client.
 - [ ] `bin/build-zip.sh` builds the distribution zip from `.distignore` (version read
       from the plugin header). Run `npm run build` first; the script does not build.
 

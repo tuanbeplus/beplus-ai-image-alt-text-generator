@@ -1,12 +1,26 @@
 <?php
 /**
- * ModelController — REST endpoint to discover available AI models dynamically from providers.
+ * ModelController — REST endpoint that lists what a provider currently reports.
+ *
+ * This is a **tooling** endpoint, not a UI dependency. The settings screen reads a
+ * static catalogue (`Providers\ModelCatalog`, D-038) that ships with the plugin, so
+ * it never calls this route: rendering the Providers tab must not depend on an
+ * outbound API call or on what a key happens to return today.
+ *
+ * Use it when refreshing that catalogue for a release:
+ *
+ *   POST /beplus-ai-image-alt-text-generator/v1/models  {"provider":"commandcode"}
+ *
+ * The response is already filtered to models that can accept an image and answer
+ * with text. Copy the ids into `ModelCatalog::all()` and bump the plugin version.
  *
  * @package BeplusAiImageAltTextGenerator
  * @subpackage REST
  */
 
 namespace BeplusAiImageAltTextGenerator\REST;
+
+use BeplusAiImageAltTextGenerator\Providers\ModelCatalog;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -51,7 +65,10 @@ class ModelController extends \WP_REST_Controller {
 	}
 
 	/**
-	 * Fetch models dynamically for the requested provider.
+	 * Report the models a provider currently exposes, filtered to vision models.
+	 *
+	 * Kept for release-time catalogue refreshes (see the file header); the settings
+	 * UI does not call it.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
@@ -130,6 +147,68 @@ class ModelController extends \WP_REST_Controller {
 	}
 
 	/**
+	 * Whether a model id is worth listing for this plugin.
+	 *
+	 * Only multimodal chat models belong in the picker: a text-only model rejects
+	 * the image with `invalid_media`, and five such failures in a row abort a run
+	 * (D-032). Image-generation, audio, embedding and code-only families are
+	 * excluded for the same reason.
+	 *
+	 * This is a heuristic on the id and only gates the release-time tooling. Every
+	 * card still offers manual entry, so a brand-new id is never blocked.
+	 *
+	 * @param string $id Model identifier.
+	 * @return bool
+	 */
+	private static function is_vision_model( string $id ): bool {
+		// Never useful for alt text: retrieval, audio, image generation, image
+		// editing, moderation and reranking models.
+		if ( preg_match( '/embedding|embed-|whisper|\btts\b|dall-e|sora|moderation|rerank|aqa|imagen|veo|lyria/i', $id ) ) {
+			return false;
+		}
+
+		// Image *output* models. A vision model reads an image; these write one,
+		// and asking for alt text returns nothing usable.
+		if ( preg_match( '/-image(-|$)|-image-preview|nano-banana|(^|-)omni|imagen|flux|stable-diffusion/i', $id ) ) {
+			return false;
+		}
+
+		// Text-only or code-only families that do not accept an image.
+		if ( preg_match( '/codex|code-|-code\b|coder|reasoner|-thinking|transcribe|robotics|computer-use|deep-research|antigravity|customtools/i', $id ) ) {
+			return false;
+		}
+
+		// Known multimodal families.
+		$patterns = array(
+			'#^claude-#i',
+			'#^gpt-(4o|4\.1|5|6)#i',
+			'#^chatgpt-4o#i',
+			'#^gemini-#i',
+			'#^gemma-4#i',
+			'#/gemini-#i',
+			'#^grok-#i',
+			'#/grok-#i',
+			'#^qwen#i',
+			'#/qwen#i',
+			'#^Qwen/#i',
+			'#vision#i',
+			'#-vl#i',
+			'#glm-5#i',
+			'#GLM-5#i',
+			'#mistral-large#i',
+			'#deepseek-v4(-flash|\.1)?#i',
+		);
+
+		foreach ( $patterns as $pattern ) {
+			if ( preg_match( $pattern, $id ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Fetch models from an OpenAI-compatible `/models` endpoint.
 	 *
 	 * @param string $base_url Base URL (without trailing slash).
@@ -180,7 +259,7 @@ class ModelController extends \WP_REST_Controller {
 
 			$id = preg_replace( '#^models/#', '', trim( $id ) );
 
-			if ( '' === $id ) {
+			if ( '' === $id || ! self::is_vision_model( $id ) ) {
 				continue;
 			}
 
@@ -305,12 +384,7 @@ class ModelController extends \WP_REST_Controller {
 						$clean_id     = preg_replace( '#^models/#', '', $raw_name );
 						$display_name = (string) ( $m['displayName'] ?? $clean_id );
 
-						if ( empty( $clean_id ) ) {
-							continue;
-						}
-
-						// Skip text embedding / vision embedding / audio only.
-						if ( false !== strpos( $clean_id, 'embedding' ) || false !== strpos( $clean_id, 'aqa' ) ) {
+						if ( empty( $clean_id ) || ! self::is_vision_model( $clean_id ) ) {
 							continue;
 						}
 
@@ -327,21 +401,17 @@ class ModelController extends \WP_REST_Controller {
 			}
 		}
 
-		// 3. Fallback standard models list if discovery returned empty.
+		// 3. Fall back to the bundled catalogue when discovery returned nothing, so
+		// the tooling and the settings UI cannot disagree about what exists.
 		if ( empty( $models ) ) {
-			$models = array(
-				array( 'id' => 'gemini-flash-latest', 'name' => 'Gemini Flash Latest', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-3.8-flash', 'name' => 'Gemini 3.8 Flash', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-3.7-flash', 'name' => 'Gemini 3.7 Flash', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-3.6-flash', 'name' => 'Gemini 3.6 Flash', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-3.5-flash', 'name' => 'Gemini 3.5 Flash', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-3.5-flash-lite', 'name' => 'Gemini 3.5 Flash Lite', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-2.5-flash', 'name' => 'Gemini 2.5 Flash', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-2.5-flash-lite', 'name' => 'Gemini 2.5 Flash Lite', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-1.5-flash-latest', 'name' => 'Gemini 1.5 Flash Latest', 'provider' => 'Google Gemini', 'recommended' => true ),
-				array( 'id' => 'gemini-3.8-pro', 'name' => 'Gemini 3.8 Pro', 'provider' => 'Google Gemini', 'recommended' => false ),
-				array( 'id' => 'gemini-pro-latest', 'name' => 'Gemini Pro Latest', 'provider' => 'Google Gemini', 'recommended' => false ),
-			);
+			foreach ( ModelCatalog::for_provider( 'gemini' ) as $model_id => $model_label ) {
+				$models[] = array(
+					'id'          => $model_id,
+					'name'        => $model_label,
+					'provider'    => 'Google Gemini',
+					'recommended' => ( false !== stripos( $model_id, 'flash' ) && false === stripos( $model_id, 'pro' ) ),
+				);
+			}
 		}
 
 		// Deduplicate by id.

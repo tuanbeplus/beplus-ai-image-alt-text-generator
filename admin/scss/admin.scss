@@ -4,8 +4,11 @@
  * @package BeplusAiImageAltTextGenerator
  */
 
-// Design tokens, shared mixins and the inline-SVG icon base.
+// Design tokens, shared mixins and the dashicon base.
 @use "tokens";
+
+// Dashicon base: hardened typography/box so third-party CSS cannot break icons.
+@use "icons";
 
 // Generator screen: header, cards, filter bar, media table, pagination,
 // progress bar, action bar.

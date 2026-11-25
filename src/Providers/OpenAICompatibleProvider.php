@@ -298,9 +298,11 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 			);
 
 			return array(
-				'success'  => false,
-				'alt_text' => '',
-				'error'    => (string) ( $response['error'] ?? __( 'The provider did not return a response.', 'beplus-ai-image-alt-text-generator' ) ),
+				'success'     => false,
+				'alt_text'    => '',
+				'error'       => (string) ( $response['error'] ?? __( 'The provider did not return a response.', 'beplus-ai-image-alt-text-generator' ) ),
+				'status'      => (int) ( $response['status'] ?? 0 ),
+				'retry_after' => (int) ( $response['retry_after'] ?? 0 ),
 			);
 		}
 

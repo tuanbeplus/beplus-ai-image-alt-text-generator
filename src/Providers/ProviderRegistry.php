@@ -59,6 +59,7 @@ class ProviderRegistry extends AbstractModule {
 		 *
 		 * @param array<string, ProviderInterface> $providers
 		 */
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		$filtered = apply_filters( HookManager::PROVIDERS, $default_providers );
 
 		$this->providers = is_array( $filtered ) ? $filtered : $default_providers;

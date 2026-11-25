@@ -29,7 +29,7 @@ beplus-ai-image-alt-text-generator.php
    - gets context labels from `ContextEnricher::bulk_hints()` (three batched queries),
    - returns `total`, `total_pages`, `from`, `to`, `items` and the library `stats`.
    Cost is 6–12 queries per page and does not grow with the size of the library.
-4. Toolbar changes (search with a 400 ms debounce, missing-only, sort, page size) reset to page 1; the filter set is mirrored into the URL with `history.replaceState`, so a reload keeps the view.
+4. Toolbar changes (search with a 400 ms debounce, the "Show" filter, sort, page size) reset to page 1; the filter set is mirrored into the URL with `history.replaceState`, so a reload keeps the view.
 
 ### 1b. Text search
 
@@ -40,7 +40,7 @@ WordPress attachment search only matches the attachment's own columns, so the qu
 There is **no** review/dry-run mode. Generation always persists.
 
 1. Three entry points: the **Generate** button on a row, **Generate Selected**, **Generate All**.
-2. Row and "Generate Selected" send chunks of `batch_size` IDs to `POST /batch/generate`; the **first** chunk also sends `is_first_batch` + `all_target_ids`, so `BatchController` creates one JSON snapshot before any write.
+2. Row and "Generate Selected" send chunks of `batch_size` IDs to `POST /batch/generate`. The browser keeps up to `concurrency` (1–6, default 5) of those requests in flight at once; each one is still an independent, time-boxed call. The **first** chunk of the run also sends `is_first_batch` + `all_target_ids`, so `BatchController` creates one JSON snapshot before any write.
 3. **Generate All** first calls `POST /media/snapshot` (one backup for the whole filtered set, up to `MediaQuery::MAX_SWEEP` = 50 000 IDs) and then streams IDs from `POST /media/ids`. That endpoint walks a keyset cursor over the table's own sort column (`post_date`/`post_title` plus `ID` as tiebreaker), so the run follows the visible order — top row first — and images that stop matching the filter mid-run (their alt text was just written) cannot shift the window and make a neighbour be skipped or repeated.
 4. For each ID `Batch\BatchProcessor::process_single()`:
    - `Engine\ImageEncoder` reads the attachment (`medium_large` when available, else `large`, else original) → base64 + data URI + matching URL,
@@ -53,11 +53,11 @@ There is **no** review/dry-run mode. Generation always persists.
 
 ### 2b. Resume after a reload
 
-There is no persisted run state. With **Only images missing alt text** enabled, generated images drop out of the filter, so reloading the page shows exactly what is left and the run continues naturally. With the filter off, a reload restarts the full list; the toolbar shows a hint saying so.
+There is no persisted run state. With the **Show** filter on **Missing alt text only**, generated images drop out of the filter, so reloading the page shows exactly what is left and the run continues naturally. With **All images** selected, a reload restarts the full list; the toolbar shows a hint saying so.
 
 ### 3. Single-image quick generate
 
-- Media Library column button, and the "Generate alt text" button under the alt field in the media modal / attachment edit screen, call `POST /batch/generate` with `attachment_ids=[id]`, `is_first_batch=true`, `all_target_ids=[id]`.
+- Media Library column button, and the "Generate alt text" button under the alt field in the media modal / attachment edit screen, call `POST /batch/generate` with `attachment_ids=[id]`, `is_first_batch=true`, `all_target_ids=[id]`. The column button renders **only when the image has no alt text** and disappears after a successful generate, so the column cannot be used to overwrite existing text; the modal and attachment-edit buttons are always available because there the user is deliberately replacing the value.
 - `Admin\MediaLibraryIntegration::handle_auto_generate_on_upload()` runs the same synchronously on `add_attachment` when **Auto-Generate on Upload** is enabled.
 
 ### 4. Manual edits
@@ -72,16 +72,20 @@ There is no persisted run state. With **Only images missing alt text** enabled, 
 
 `GET` the Backups tab → `Storage\BackupManager::get_backups()` lists JSON files. Each row has **View file** (`POST /backups/read` returns the parsed payload), **Rollback** (`POST /backups/rollback` restores every stored `_wp_attachment_image_alt` value and clears post caches) and **Delete** (`POST /backups/delete`).
 
-### 5. Model discovery
+### 5. Model selection
 
-Settings → API Providers:
-- `POST /models` with `provider`, optional `api_key` and optional `base_url`.
-- Gemini: direct `GET /v1beta/models?key=…` (falls back to `/v1`) using the typed key; if no key, WordPress Native Connectors (`\WordPress\GoogleAiProvider\…`) are used; finally a static fallback list.
-- OpenAI: `GET /v1/models` filtered to chat/vision families; static fallback.
-- Anthropic: static list.
-- Command Code: `GET {base}/models` on `https://api.commandcode.ai/provider/v1` (public catalogue, 100+ models).
-- Custom provider: `GET {base}/models` on the user-supplied base URL (requires the base URL; key optional).
-- Response groups models into `recommended` (Flash/Mini families) and all models; the UI preselects the first recommended model when none is stored.
+Settings → API Providers does **not** call the network. Every model dropdown is rendered server-side from `Providers\ModelCatalog` (D-038):
+
+- The catalogue is a curated `provider => (model_id => label)` map shipped with the plugin, limited to multimodal chat models. Refresh it in a release by calling `POST /models` (below), copying the filtered ids in, and bumping the version.
+- `custom` has no list: that endpoint is user-supplied, so the card offers manual entry only.
+- Manual entry is available on every card, and a saved id missing from the catalogue is appended to its dropdown so it is never silently reset.
+- `REST\ModelController` still exists as **release tooling**: `POST /models` with `provider`, optional `api_key` and optional `base_url` returns what that gateway currently reports, filtered through `is_vision_model()`.
+  - Gemini: direct `GET /v1beta/models?key=…` (falls back to `/v1`); without a key it reads WordPress Native Connectors (`\WordPress\GoogleAiProvider\…`); with neither it returns the bundled catalogue.
+  - OpenAI: `GET /v1/models` filtered to vision families.
+  - Anthropic: a static list (its `/models` endpoint is not public).
+  - Command Code: `GET {base}/models` on `https://api.commandcode.ai/provider/v1`.
+  - Custom: `GET {base}/models` on the user-supplied base URL.
+- The response groups models into `recommended` (Flash/Mini families) and all models.
 
 ## Storage and data contracts
 
@@ -137,8 +141,8 @@ The settings page renders **one tab panel per request** (server-side), with stan
 | `src/Admin/` | menu, bulk generator UI (paginated media browser), media library |
 | `src/REST/` | media browser, batch, backups, test-connection, models, logs |
 | `admin/js/src/` | `admin-settings.js`, `bulk-generator.js` |
-| `admin/scss/` | `admin.scss` entry → `_tokens.scss` (variables + banner mixin), `_generator.scss`, `_settings.scss`, `_media-library.scss` |
-| `includes/` | helper functions (`common.php`), inline SVG icon set (`icons.php`), plugin action links (`hooks.php`) |
+| `admin/scss/` | `admin.scss` entry → `_tokens.scss` (variables + banner mixin), `_icons.scss` (hardened dashicon base), `_generator.scss`, `_settings.scss`, `_media-library.scss` |
+| `includes/` | helper functions (`common.php`), dashicon name map (`icons.php`), plugin action links (`hooks.php`) |
 
 ## JavaScript responsibilities
 
@@ -146,10 +150,11 @@ The settings page renders **one tab panel per request** (server-side), with stan
 
 - URL-driven filter state (`page`, `per_page`, `search`, `missing_only`, `orderby`, `order`), mirrored with `history.replaceState`.
 - Page load (`/media/query`): skeleton rows, then stat-free table rendering (HTML-escaped, `#` column, row checkboxes) and the pagination footer (summary, page buttons, jump field).
-- Debounced search (400 ms) plus Enter, missing-only checkbox, sort select and per-page select; each resets to page 1.
+- Debounced search (400 ms) plus Enter, the "Show" select (all / missing alt text only), sort select and per-page select; each resets to page 1. Reload re-fetches the current page after clearing the run monitor (the previous run's summary, counters and bar are reset, not left on screen) and is refused while a run is in progress.
 - Selection helpers: select-all on the current page, “Generate Selected”, “Generate All”, per-row **Generate**.
 - `Generate All` → `/media/snapshot` once, then `/media/ids` cursor pages streamed into `batch/generate`.
 - Chunked `batch/generate` loop: `batch_size` per request, `time_budget: 15` per request, Stop, per-row status updates. IDs the server did not reach (`remaining`) go back to the front of the in-page queue.
+- Request pool: up to `concurrency` (1–6, default 5) `batch/generate` calls in flight (`pump()` / `launchChunk()` / `maybeFinish()` / `drainAndFinish()`). A worker starts only while a slot is free, so no single request grows longer. A `cooldown` in the response holds every slot until it expires (rate limit), and Stop drains the in-flight requests before reporting.
 - Run monitor: percentage, progress bar with `aria-valuenow`, done/remaining/speed/time-left/errors counters.
 - Floating error toasts (top-right) that stay until dismissed; repeats of the same message collapse with a counter. No `window.alert` anywhere in this bundle.
 - Clear-alt button (non-production only) via `/media/clear-alt`.
@@ -158,7 +163,7 @@ The settings page renders **one tab panel per request** (server-side), with stan
 `admin-settings.js`
 
 - API connection tests (`test-connection`).
-- Model discovery (`models`), “Reload Models”, manual-entry toggle, submit-time value sync.
+- Model picker: dropdown ↔ manual entry toggle and submit-time value sync. The options are rendered by PHP from `Providers\ModelCatalog`; there is no discovery request (D-038).
 - Preset toggle (custom prompt rows).
 - Backup rollback/delete.
 

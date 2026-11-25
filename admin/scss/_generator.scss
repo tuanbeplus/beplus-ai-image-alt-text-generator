@@ -150,32 +150,14 @@
 				margin: 0;
 			}
 
-			&--checkbox {
-				justify-content: flex-end;
-			}
-
 			&--action {
 				justify-content: flex-end;
 			}
 		}
 
-		.beplus-filter-field .beplus-checkbox-label {
-			display: inline-flex;
-			align-items: center;
-			gap: 8px;
-			min-height: 40px;
-			font-size: 13px;
-			font-weight: 400;
-			text-transform: none;
-			letter-spacing: 0;
-			color: $beplus-dark;
-			cursor: pointer;
-		}
-
 		@media (width <= 900px) {
 			grid-template-columns: 1fr;
 
-			.beplus-filter-field--checkbox,
 			.beplus-filter-field--action {
 				justify-content: flex-start;
 			}
@@ -210,10 +192,6 @@
 				width: 32px;
 				padding: 12px 0 12px 10px;
 				text-align: center;
-			}
-
-			.beplus-row-check {
-				margin: 22px 0;
 			}
 
 			.beplus-col-no {
@@ -294,6 +272,42 @@
 					justify-content: center;
 					padding: 4px 8px;
     				font-size: 12px;
+				}
+
+				// A row that already has alt text shows "Regenerate". It must not
+				// look like the primary action anymore: muted text, dashed-ish
+				// border, transparent fill, so the difference is visible at a
+				// glance without relying on the label alone.
+				.beplus-row-gen-btn.is-regenerate {
+					border-color: transparent;
+					background: rgb(0 124 186 / 7%);
+					color: $beplus-primary;
+					font-weight: 600;
+					box-shadow: inset 0 0 0 1px rgb(0 124 186 / 28%);
+
+					.beplus-icon {
+						color: $beplus-primary;
+					}
+
+					&:hover,
+					&:focus {
+						border-color: transparent;
+						background: rgb(0 124 186 / 14%);
+						color: $beplus-primary-dark;
+						box-shadow: inset 0 0 0 1px rgb(0 124 186 / 45%);
+
+						.beplus-icon {
+							color: $beplus-primary-dark;
+						}
+					}
+
+					&:disabled,
+					&[disabled] {
+						background: rgb(0 0 0 / 4%);
+						color: $beplus-muted;
+						box-shadow: none;
+						opacity: 0.75;
+					}
 				}
 			}
 
@@ -387,11 +401,12 @@
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			min-width: 34px;
-			height: 32px;
+			min-width: 36px;
+			height: 34px;
+			min-height: 34px;
 			padding: 0 10px;
 			font-size: 12.5px;
-			line-height: 1;
+			line-height: 1.1;
 			text-align: center;
 
 			&.is-current {
@@ -529,16 +544,14 @@
 		gap: 6px;
 
 		.beplus-icon {
-			width: 16px;
-			height: 16px;
+			--beplus-icon-size: 16px;
 		}
 
 		&.button-small {
 			gap: 4px;
 
 			.beplus-icon {
-				width: 14px;
-				height: 14px;
+				--beplus-icon-size: 14px;
 			}
 		}
 	}
@@ -823,8 +836,7 @@
 				gap: 3px;
 
 				.beplus-icon {
-					width: 13px;
-					height: 13px;
+					--beplus-icon-size: 13px;
 				}
 			}
 		}
@@ -1012,3 +1024,62 @@
 		width: auto;
 	}
 }
+
+// Floating "back to top" button for very long pages (500 rows per page).
+.beplus-scroll-top {
+	position: fixed;
+	right: 28px;
+	bottom: 28px;
+	z-index: 99;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 42px;
+	height: 42px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: $beplus-primary;
+	color: #fff;
+	box-shadow: 0 4px 12px rgb(0 0 0 / 22%);
+	cursor: pointer;
+	opacity: 0;
+	visibility: hidden;
+	transform: translateY(8px);
+	transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease,
+		background 0.18s ease;
+
+	&[hidden] {
+		display: none;
+	}
+
+	&.is-visible {
+		opacity: 1;
+		visibility: visible;
+		transform: translateY(0);
+	}
+
+	.beplus-icon {
+		--beplus-icon-size: 20px;
+	}
+
+	&:hover,
+	&:focus {
+		background: $beplus-primary-dark;
+		color: #fff;
+		outline: none;
+	}
+
+	&:focus-visible {
+		box-shadow: 0 0 0 2px #fff, 0 0 0 4px $beplus-primary;
+	}
+
+	@media (width <= 782px) {
+		// The admin bar is fixed on small screens and the page is narrower.
+		right: 16px;
+		bottom: 16px;
+		width: 38px;
+		height: 38px;
+	}
+}
+

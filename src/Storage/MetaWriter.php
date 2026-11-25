@@ -35,6 +35,7 @@ class MetaWriter {
 		// which is still a success from the caller's point of view.
 		$success = ( false !== $updated ) || ( (string) $old_alt === $trimmed );
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		do_action( HookManager::ALT_UPDATED, $attachment_id, $trimmed, $old_alt );
 
 		return $success;

@@ -62,7 +62,7 @@ interface ProviderInterface {
 	 * @param array<string, mixed> $image_data  Image payload (url, base64, mime_type, filename).
 	 * @param array<string, mixed> $context     Context data (product title, categories, role, etc.).
 	 * @param array<string, mixed> $options     Runtime options (model, prompt, temperature, etc.).
-	 * @return array{success: bool, alt_text: string, error: ?string, raw_response?: mixed}
+	 * @return array{success: bool, alt_text: string, error: ?string, status?: int, retry_after?: int, raw_response?: mixed}
 	 */
 	public function generate_alt_text( array $image_data, array $context, array $options = array() ): array;
 }

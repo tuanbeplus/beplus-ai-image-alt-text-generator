@@ -83,6 +83,7 @@ class AnthropicProvider extends AbstractProvider {
 		if ( ! $response['success'] ) {
 			return array(
 				'success' => false,
+				/* translators: %s: error message returned by the Anthropic API. */
 				'message' => sprintf( __( 'Anthropic connection failed: %s', 'beplus-ai-image-alt-text-generator' ), $response['error'] ),
 			);
 		}
@@ -169,9 +170,11 @@ class AnthropicProvider extends AbstractProvider {
 
 		if ( ! $response['success'] ) {
 			return array(
-				'success'  => false,
-				'alt_text' => '',
-				'error'    => $response['error'],
+				'success'     => false,
+				'alt_text'    => '',
+				'error'       => $response['error'],
+				'status'      => (int) $response['status'],
+				'retry_after' => (int) $response['retry_after'],
 			);
 		}
 

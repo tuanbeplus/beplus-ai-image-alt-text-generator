@@ -19,8 +19,6 @@ phpcs.xml
 .stylelintrc.json
 webpack.config.js
 .browserslistrc
-BUILD_PLAN.md
-AGENTS.md
 .opencode
 .agents
 
@@ -29,6 +27,10 @@ bin
 
 # Agent-facing / developer documentation — not part of the distributed plugin.
 docs
+
+# Markdown in the root is documentation or a local Plugin Check report, never part
+# of the release. WordPress.org only expects readme.txt.
+*.md
 
 # Source-only assets (compiled counterparts ship instead).
 admin/scss

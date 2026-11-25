@@ -164,6 +164,7 @@ class Plugin {
 	 * @return void
 	 */
 	private function register_services_from_filter(): void {
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		$services = apply_filters( HookManager::SERVICES, array() );
 		if ( is_array( $services ) && ! empty( $services ) ) {
 			$this->container->register( $services );

@@ -1,0 +1,84 @@
+/*
+ * Dashicon base — hardened against third-party CSS.
+ *
+ * The plugin runs on arbitrary sites: themes and other plugins ship rules such
+ * as `span { line-height: 1.7 }`, `.button i { font-size: 14px }` or
+ * `[class*="icon"] { display: none }`. A dashicon is a font glyph, so if any of
+ * the font/box properties below lose the cascade the glyph turns into a box,
+ * sits on the wrong baseline, or disappears.
+ *
+ * Strategy:
+ *   1. The selector is `.dashicons.beplus-icon` (0,2,0). The helper always emits
+ *      both classes, so it matches the real markup and still beats the usual
+ *      one-class selectors third-party CSS ships, which matters because
+ *      `!important` is resolved by specificity among author-important rules.
+ *   2. Structural properties (font family, metrics, box, background, shadow)
+ *      are `!important`: nothing legitimate may change them.
+ *   3. Size is themed per context through `--beplus-icon-size`. The base rule
+ *      only reads it with a 16px fallback, so it never competes with the
+ *      context declarations for the same custom property.
+ *   4. Colour stays `inherit` so button hover states keep working.
+ *
+ * Partials set `--beplus-icon-size`; never re-declare font-size or box here.
+ */
+
+.dashicons.beplus-icon {
+	display: inline-block !important;
+	flex: 0 0 auto;
+	width: var(--beplus-icon-size, 16px) !important;
+	height: var(--beplus-icon-size, 16px) !important;
+	min-width: 0 !important;
+	min-height: 0 !important;
+	max-width: none !important;
+	max-height: none !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	outline: 0;
+	background: none !important;
+	box-shadow: none !important;
+	opacity: 1;
+	font-family: dashicons, sans-serif !important;
+	font-size: var(--beplus-icon-size, 16px) !important;
+	font-weight: 400 !important;
+	font-style: normal !important;
+	font-variant: normal !important;
+	line-height: 1 !important;
+	letter-spacing: normal !important;
+	word-spacing: normal !important;
+	text-align: center !important;
+	text-decoration: none !important;
+	text-indent: 0 !important;
+	text-transform: none !important;
+	text-shadow: none !important;
+	white-space: nowrap;
+	word-wrap: normal;
+	color: inherit;
+	vertical-align: middle;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/*
+ * Core `dashicons.css` paints the glyph through `::before`; an override there is
+ * just as fatal as on the element itself. `content` is deliberately NOT
+ * declared — core owns the codepoint.
+ */
+.dashicons.beplus-icon::before {
+	display: inline-block;
+	width: auto;
+	height: auto;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	background: none !important;
+	box-shadow: none !important;
+	font-family: dashicons, sans-serif !important;
+	font-size: inherit !important;
+	font-weight: 400 !important;
+	font-style: normal !important;
+	line-height: 1 !important;
+	text-align: center !important;
+	color: inherit;
+}

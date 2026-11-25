@@ -43,9 +43,5 @@ $beplus-shadow: 0 4px 6px -1px rgb(0 0 0 / 7%), 0 2px 4px -2px rgb(0 0 0 / 5%);
 	}
 }
 
-// Inline SVG icons (includes/icons.php). One stroke family, currentColor.
-.beplus-icon {
-	display: inline-block;
-	flex: 0 0 auto;
-	vertical-align: middle;
-}
+// Dashicons (WordPress core icon font) used by the plugin UI.
+// The hardened base lives in `_icons.scss`; remove it there, not here.

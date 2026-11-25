@@ -38,6 +38,7 @@ class PromptBuilder {
 				. "4. Output ONLY the raw alt text string with no quotes or preamble.";
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		return apply_filters( HookManager::SYSTEM_PROMPT, $system_prompt, $preset, $settings );
 	}
 
@@ -104,6 +105,7 @@ class PromptBuilder {
 			$prompt .= "\nInspect this image carefully and provide the optimal alt text according to the rules.";
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		return apply_filters( HookManager::PROMPT, $prompt, $context, $settings );
 	}
 }

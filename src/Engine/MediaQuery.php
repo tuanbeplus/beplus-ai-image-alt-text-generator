@@ -400,7 +400,7 @@ class MediaQuery {
 		$clause = implode( ' AND ', $where );
 
 		$count_sql = "SELECT COUNT( DISTINCT a.ID ) FROM {$wpdb->posts} a $joins WHERE $clause";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table/join/clause are fixed strings; values are bound below.
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table/join/clause are fixed strings; every value is bound below.
 		$total = (int) $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
@@ -437,7 +437,7 @@ class MediaQuery {
 			$sql_args[] = max( 0, $offset );
 		}
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table/join/clause are fixed strings; every value is bound below.
 		$rows = $wpdb->get_results( $wpdb->prepare( $sql, ...$sql_args ) );
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 

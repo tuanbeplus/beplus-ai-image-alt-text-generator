@@ -7,8 +7,6 @@
 ( function ( $ ) {
 	'use strict';
 
-	var autoFetchTimers = {};
-
 	/**
 	 * Escape a value for safe HTML insertion.
 	 *
@@ -33,7 +31,7 @@
 		initPresetToggle();
 		initBackupActions();
 		initBackupViewer();
-		initModelDiscovery();
+		initModelPicker();
 		initLogs();
 	} );
 
@@ -57,65 +55,22 @@
 	}
 
 	/**
-	 * Model auto-discovery, reload buttons, and manual entry toggling.
+	 * Model picker: dropdown <-> manual entry, and keeping the hidden input in
+	 * sync.
+	 *
+	 * The options themselves are rendered by PHP from the bundled model catalogue
+	 * (`Providers\ModelCatalog`). There is no discovery request here: the list is
+	 * the same on every install and changes only with a plugin update (D-038).
 	 */
-	function initModelDiscovery() {
-		// Auto-fetch on page load if API key exists.
-		if ( $( '#gemini_api_key' ).val() ) {
-			fetchModels( 'gemini' );
-		}
-		if ( $( '#openai_api_key' ).val() ) {
-			fetchModels( 'openai' );
-		}
-		if ( $( '#anthropic_api_key' ).val() ) {
-			fetchModels( 'anthropic' );
-		}
-		if ( $( '#commandcode_api_key' ).val() ) {
-			fetchModels( 'commandcode' );
-		}
-		[ 'deepseek', 'grok', 'openrouter' ].forEach( function ( provider ) {
-			if ( $( '#' + provider + '_api_key' ).val() || $( '#' + provider + '_base_url' ).val() ) {
-				fetchModels( provider );
-			}
-		} );
-		if ( $( '#custom_api_key' ).val() && $( '#custom_base_url' ).val() ) {
-			fetchModels( 'custom' );
-		}
-
-		// Reload button click.
-		$( document ).on( 'click', '.beplus-reload-models-btn', function ( e ) {
-			e.preventDefault();
-			var provider = $( this ).data( 'provider' );
-			fetchModels( provider );
-		} );
-
-		// Auto-fetch when API key is typed or pasted (debounced).
-		$( '#gemini_api_key, #openai_api_key, #anthropic_api_key, #commandcode_api_key, #deepseek_api_key, #grok_api_key, #openrouter_api_key, #custom_api_key, #custom_base_url, #deepseek_base_url, #grok_base_url, #openrouter_base_url' ).on( 'input change paste', function () {
-			var $input = $( this );
-			var provider = $input.attr( 'id' ).replace( '_api_key', '' ).replace( '_base_url', '' );
-
-			if ( autoFetchTimers[ provider ] ) {
-				clearTimeout( autoFetchTimers[ provider ] );
-			}
-
-			autoFetchTimers[ provider ] = setTimeout( function () {
-				if ( $input.val().trim().length > 5 ) {
-					fetchModels( provider );
-				}
-			}, 600 );
-		} );
-
-		// Dropdown change handler.
+	function initModelPicker() {
+		// Dropdown change handler: mirror the chosen id into the submitted input.
 		$( document ).on( 'change', '.beplus-model-select', function () {
 			var $select = $( this );
 			var targetId = $select.data( 'target' );
 			var $input = $( '#' + targetId );
 			var val = $select.val();
 
-			if ( val === '__custom__' ) {
-				$select.hide();
-				$input.show().focus();
-			} else {
+			if ( val ) {
 				$input.val( val );
 			}
 		} );
@@ -140,120 +95,6 @@
 				$( this ).text( 'Switch back to model dropdown' );
 			}
 		} );
-	}
-
-	/**
-	 * Fetch models dynamically via REST API.
-	 *
-	 * @param {string} provider Provider identifier ('gemini', 'openai').
-	 */
-	function fetchModels( provider ) {
-		var $select = $( '#' + provider + '_model_select' );
-		var $input = $( '#' + provider + '_model' );
-		var $hint = $( '#' + provider + '-model-hint' );
-		var $btn = $( '.beplus-reload-models-btn[data-provider="' + provider + '"]' );
-		var apiKey = $( '#' + provider + '_api_key' ).val() || '';
-		var baseUrl = $( '#' + provider + '_base_url' ).val() || '';
-
-		if ( 'custom' === provider && ! baseUrl ) {
-			$hint.html( '<span style="color:#ef4444;">Enter the API base URL first.</span>' );
-			return;
-		}
-
-		$btn.prop( 'disabled', true );
-		$select.prop( 'disabled', true );
-		$hint.html( '<span class="is-loading"><span class="spinner is-active" style="float:none;margin:0 4px;"></span> Discovering available models...</span>' );
-
-		$.ajax( {
-			url: beplusAltText.restUrl + 'models',
-			method: 'POST',
-			beforeSend: function ( xhr ) {
-				xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
-			},
-			data: JSON.stringify( {
-				provider: provider,
-				api_key: apiKey,
-				base_url: baseUrl
-			} ),
-			contentType: 'application/json; charset=utf-8',
-			dataType: 'json'
-		} )
-			.done( function ( response ) {
-				if ( response && response.ok && Array.isArray( response.models ) && response.models.length > 0 ) {
-					$select.empty();
-
-					var $recGroup = $( '<optgroup label="Recommended (Fast / Flash)"></optgroup>' );
-					var $allGroup = $( '<optgroup label="All Models (' + response.models.length + ' available)"></optgroup>' );
-
-					var currentVal = ( $input.val() || '' ).trim();
-					var matchFound = false;
-					var selectedDone = false;
-
-					// If no model set yet, default to first recommended model or first model.
-					if ( ! currentVal ) {
-						var defaultModel = response.models.find( function ( m ) { return m.recommended; } );
-						currentVal = defaultModel ? defaultModel.id : response.models[ 0 ].id;
-						$input.val( currentVal );
-					}
-
-					response.models.forEach( function ( m ) {
-						var label = m.name !== m.id ? ( m.name + ' (' + m.id + ')' ) : m.id;
-						var isMatch = ( m.id === currentVal || m.id.endsWith( '/' + currentVal ) );
-
-						if ( isMatch ) {
-							matchFound = true;
-						}
-
-						if ( m.recommended ) {
-							var $recOpt = $( '<option></option>' ).val( m.id ).text( label );
-							if ( isMatch && ! selectedDone ) {
-								$recOpt.prop( 'selected', true );
-								selectedDone = true;
-							}
-							$recGroup.append( $recOpt );
-						}
-
-						var $opt = $( '<option></option>' ).val( m.id ).text( label );
-						if ( isMatch && ! selectedDone ) {
-							$opt.prop( 'selected', true );
-							selectedDone = true;
-						}
-						$allGroup.append( $opt );
-					} );
-
-					if ( $recGroup.children().length > 0 ) {
-						$select.append( $recGroup );
-					}
-					$select.append( $allGroup );
-					$select.append( '<option value="__custom__">-- Enter custom model manually --</option>' );
-
-					if ( ! matchFound && currentVal ) {
-						// Custom model preserved.
-						$input.show();
-						$select.hide();
-						$( '.beplus-toggle-manual[data-provider="' + provider + '"]' ).text( 'Switch back to model dropdown' );
-					} else {
-						$select.show();
-						$input.hide();
-						if ( $select.val() && $select.val() !== '__custom__' ) {
-							$input.val( $select.val() );
-						}
-					}
-
-					$hint.html( '<span class="is-success">✓ Discovered ' + response.count + ' models</span> from <strong>' + response.provider + '</strong>. Select a model below:' );
-				} else {
-					$hint.html( '<span style="color:#ef4444;">Could not discover models automatically. Please enter your model ID manually.</span>' );
-					$select.hide();
-					$input.show();
-				}
-			} )
-			.fail( function () {
-				$hint.html( '<span class="description">Select an AI model or enter a custom one.</span>' );
-			} )
-			.always( function () {
-				$btn.prop( 'disabled', false );
-				$select.prop( 'disabled', false );
-			} );
 	}
 
 	/**

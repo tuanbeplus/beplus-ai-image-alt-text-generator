@@ -8,6 +8,7 @@
 
 namespace BeplusAiImageAltTextGenerator\Batch;
 
+use BeplusAiImageAltTextGenerator\Providers\AbstractProvider;
 use BeplusAiImageAltTextGenerator\Providers\ProviderRegistry;
 use BeplusAiImageAltTextGenerator\Engine\ImageEncoder;
 use BeplusAiImageAltTextGenerator\Engine\ContextEnricher;
@@ -22,6 +23,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class BatchProcessor {
+
+	/**
+	 * Longest `Retry-After` that is waited inside the request.
+	 *
+	 * Anything longer is handed back to the browser, which holds the whole
+	 * request pool for that delay. Sleeping 30 s in a 15 s-budget request used to
+	 * overshoot the cap and, with parallel workers, stall every other slot.
+	 */
+	private const MAX_INLINE_RETRY_WAIT = 5;
 
 	/**
 	 * Process a single image attachment.
@@ -44,6 +54,7 @@ class BatchProcessor {
 				array(
 					'attachment_id' => $attachment_id,
 					'error'         => $image_data['error'] ?? '',
+					'error_kind'    => $image_data['error_kind'] ?? '',
 				)
 			);
 
@@ -56,6 +67,65 @@ class BatchProcessor {
 				'status'        => 'error',
 				'flags'         => array(),
 				'error'         => $image_data['error'] ?? 'Image encoding failed.',
+				// A format the API cannot read is a per-image limitation, not a
+				// broken provider: it must not trip the five-failure guard.
+				'error_kind'    => ( 'unsupported' === ( $image_data['error_kind'] ?? '' ) ) ? 'unsupported' : '',
+			);
+		}
+
+		// 1b. SVG on a host without a rasteriser: the document's own text is a
+		// usable alt text, so write it and skip the API entirely.
+		if ( ! empty( $image_data['text'] ) ) {
+			$svg_text  = (string) $image_data['text'];
+			$validated = RuleValidator::validate( $svg_text, $settings );
+			$final_alt = $validated['text'];
+
+			if ( '' === trim( (string) $final_alt ) ) {
+				return array(
+					'attachment_id' => $attachment_id,
+					'thumb_url'     => $thumb,
+					'title'         => get_the_title( $attachment_id ),
+					'old_alt'       => $old_alt,
+					'new_alt'       => '',
+					'status'        => 'error',
+					'flags'         => $validated['flags'],
+					'applied'       => false,
+					'error'         => __( 'The SVG text was empty after the rules were applied. Nothing was saved.', 'beplus-ai-image-alt-text-generator' ),
+					'error_kind'    => 'empty',
+				);
+			}
+
+			$written = ! $auto_apply || MetaWriter::update_alt_text( $attachment_id, $final_alt );
+
+			if ( ! $written ) {
+				return array(
+					'attachment_id' => $attachment_id,
+					'thumb_url'     => $thumb,
+					'title'         => get_the_title( $attachment_id ),
+					'old_alt'       => $old_alt,
+					'new_alt'       => $final_alt,
+					'status'        => 'error',
+					'flags'         => $validated['flags'],
+					'applied'       => false,
+					'error'         => __( 'The alt text was generated but could not be saved to the attachment.', 'beplus-ai-image-alt-text-generator' ),
+					'error_kind'    => 'write',
+				);
+			}
+
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
+			do_action( HookManager::AFTER_GENERATE, $attachment_id, $final_alt, $validated['flags'] );
+
+			return array(
+				'attachment_id' => $attachment_id,
+				'thumb_url'     => $thumb,
+				'title'         => get_the_title( $attachment_id ),
+				'old_alt'       => $old_alt,
+				'new_alt'       => $final_alt,
+				'status'        => 'success',
+				'flags'         => $validated['flags'],
+				'applied'       => $auto_apply,
+				'error'         => null,
+				'source'        => 'svg_text',
 			);
 		}
 
@@ -81,10 +151,15 @@ class BatchProcessor {
 				)
 			);
 
-			/* translators: %s: provider name selected in Settings → API Providers */
-			$error = $provider
-				? sprintf( __( 'The selected AI provider (%s) is not configured. Add its API key in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' ), $provider->get_name() )
-				: __( 'The selected AI provider does not exist. Pick one in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' );
+			if ( $provider ) {
+				$error = sprintf(
+					/* translators: %s: provider name selected in Settings → API Providers */
+					__( 'The selected AI provider (%s) is not configured. Add its API key in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' ),
+					$provider->get_name()
+				);
+			} else {
+				$error = __( 'The selected AI provider does not exist. Pick one in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' );
+			}
 
 			return array(
 				'attachment_id' => $attachment_id,
@@ -100,10 +175,15 @@ class BatchProcessor {
 			);
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		do_action( HookManager::BEFORE_GENERATE, $attachment_id, $context, $provider->get_id() );
 
-		// 5. Call Provider with retry for transient 429 rate limit.
-		$gen_result = null;
+		// 5. Call the provider, retrying a rate limit (429) with the delay the
+		// API asked for. The old check searched for "429" inside the error
+		// message, but every provider replaces that message with its own
+		// wording ("quota exceeded", "rate limit reached"), so the retry never
+		// fired. The status code now travels on the result instead.
+		$gen_result  = null;
 		$max_retries = 2;
 
 		for ( $attempt = 0; $attempt <= $max_retries; $attempt++ ) {
@@ -120,10 +200,43 @@ class BatchProcessor {
 				break;
 			}
 
-			// If rate limit error or timeout, backoff and retry.
-			if ( $attempt < $max_retries && ( strpos( (string) $gen_result['error'], '429' ) !== false || strpos( (string) $gen_result['error'], 'timeout' ) !== false ) ) {
-				sleep( RateLimiter::get_backoff_delay( $attempt + 1 ) );
+			$rate_limited = AbstractProvider::is_rate_limited( $gen_result );
+
+			if ( $attempt >= $max_retries || ( ! $rate_limited && ! self::is_transient_error( $gen_result ) ) ) {
+				break;
 			}
+
+			// Honour `Retry-After` when the API sent one; otherwise use the
+			// exponential backoff.
+			$wait = $rate_limited && ! empty( $gen_result['retry_after'] )
+				? (int) $gen_result['retry_after']
+				: RateLimiter::get_backoff_delay( $attempt + 1 );
+
+			// A long wait must not be slept inside a request that is capped at a
+			// 15 s budget: it would overshoot the budget and, with the browser
+			// pool, keep every other worker waiting on one slot. Return the rate
+			// limit instead so the caller can hold the whole pool for that delay.
+			if ( $wait > self::MAX_INLINE_RETRY_WAIT ) {
+				break;
+			}
+
+			$wait = max( 1, $wait );
+
+			if ( $rate_limited ) {
+				Logger::log(
+					'generate',
+					'Rate limited by the provider; backing off.',
+					array(
+						'attachment_id' => $attachment_id,
+						'provider'      => $provider->get_id(),
+						'status'        => (int) ( $gen_result['status'] ?? 0 ),
+						'wait_seconds'  => $wait,
+						'attempt'       => $attempt + 1,
+					)
+				);
+			}
+
+			sleep( $wait );
 		}
 
 		if ( ! $gen_result['success'] ) {
@@ -134,6 +247,7 @@ class BatchProcessor {
 					'attachment_id' => $attachment_id,
 					'provider'      => $provider->get_id(),
 					'model'         => (string) ( $settings[ $provider->get_id() . '_model' ] ?? '' ),
+					'status'        => (int) ( $gen_result['status'] ?? 0 ),
 					'error'         => $gen_result['error'],
 				)
 			);
@@ -147,6 +261,11 @@ class BatchProcessor {
 				'status'        => 'error',
 				'flags'         => array(),
 				'error'         => $gen_result['error'],
+				// A rate limit is a run-level condition, not a bad image: surface
+				// it so the browser can slow down instead of counting 5 errors.
+				// `retry_after` lets the pool wait exactly as long as the API asked.
+				'error_kind'    => AbstractProvider::is_rate_limited( $gen_result ) ? 'rate_limit' : '',
+				'retry_after'   => (int) ( $gen_result['retry_after'] ?? 0 ),
 			);
 		}
 
@@ -206,6 +325,7 @@ class BatchProcessor {
 			}
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
 		do_action( HookManager::AFTER_GENERATE, $attachment_id, $final_alt, $validated['flags'] );
 
 		return array(
@@ -220,6 +340,25 @@ class BatchProcessor {
 			'applied'       => $auto_apply,
 			'error'         => null,
 		);
+	}
+
+	/**
+	 * Whether a failed result is worth retrying (timeout, network, 5xx).
+	 *
+	 * @param array<string, mixed> $result Provider result.
+	 * @return bool
+	 */
+	private static function is_transient_error( array $result ): bool {
+		$status = (int) ( $result['status'] ?? 0 );
+
+		if ( 0 === $status || $status >= 500 ) {
+			// status 0 is a transport failure (timeout, DNS, TLS).
+			return true;
+		}
+
+		$error = strtolower( (string) ( $result['error'] ?? '' ) );
+
+		return false !== strpos( $error, 'timeout' ) || false !== strpos( $error, 'timed out' );
 	}
 
 	/**
