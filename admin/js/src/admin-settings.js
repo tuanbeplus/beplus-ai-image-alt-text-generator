@@ -29,6 +29,7 @@
 		initFormSubmitSync();
 		initTestConnection();
 		initPresetToggle();
+		initSiteAnalyser();
 		initBackupActions();
 		initBackupViewer();
 		initModelPicker();
@@ -210,18 +211,102 @@
 	}
 
 	/**
-	 * Toggle custom prompt fields visibility based on preset selection.
+	 * Show the card that belongs to the selected preset.
+	 *
+	 * General and E-commerce have no extra fields, so both extra cards stay hidden.
+	 * "Current Site Brand" reveals the analysis card, "Custom" reveals the prompt
+	 * editors.
 	 */
 	function initPresetToggle() {
 		var $select = $( '#prompt_preset' );
-		var $customRows = $( '.beplus-custom-prompt-row' );
 
-		$select.on( 'change', function () {
-			if ( 'custom' === $( this ).val() ) {
-				$customRows.show();
-			} else {
-				$customRows.hide();
+		if ( ! $select.length ) {
+			return;
+		}
+
+		function sync() {
+			var value = String( $select.val() );
+
+			$( '#beplus-site-profile-card' ).toggleClass( 'is-hidden', 'site_brand' !== value );
+			$( '#beplus-custom-prompt-card' ).toggleClass( 'is-hidden', 'custom' !== value );
+
+			var $option = $select.find( 'option:selected' );
+			var desc = $option.data( 'description' );
+
+			if ( desc ) {
+				$( '#beplus-preset-desc' ).text( desc );
 			}
+		}
+
+		$select.on( 'change', sync );
+		sync();
+	}
+
+	/**
+	 * "Analyse this site": read the install and preview the generated preset.
+	 *
+	 * The endpoint stores nothing. The preview fills the two textareas so the user
+	 * can edit them, and saving the form is what persists it.
+	 */
+	function initSiteAnalyser() {
+		var $btn = $( '#beplus-analyse-site' );
+		var $status = $( '#beplus-analyse-status' );
+		var $pill = $( '#beplus-site-profile-pill' );
+		var $summary = $( '#beplus-site-summary' );
+
+		if ( ! $btn.length ) {
+			return;
+		}
+
+		$btn.on( 'click', function ( e ) {
+			e.preventDefault();
+
+			$btn.prop( 'disabled', true );
+			$status.removeClass( 'is-error' ).html(
+				'<span class="spinner is-active" style="float:none;margin:0 6px;"></span> ' +
+				esc( beplusAltText.i18n.analysingSite || 'Reading this site…' )
+			);
+
+			$.ajax( {
+				url: beplusAltText.restUrl + 'site/analyze',
+				method: 'POST',
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+				},
+				data: JSON.stringify( { refresh: true } ),
+				contentType: 'application/json; charset=utf-8',
+				dataType: 'json'
+			} )
+				.done( function ( response ) {
+					if ( ! response || ! response.success ) {
+						$status.addClass( 'is-error' ).text( beplusAltText.i18n.requestFailed );
+						return;
+					}
+
+					$( '#site_system_prompt' ).val( response.system || '' );
+					$( '#site_instruction' ).val( response.instruction || '' );
+
+					// The profile must travel with the form, or saving keeps the prompt
+					// and loses the analysis (D-043).
+					$( '#site_profile' ).val( JSON.stringify( response.profile || {} ) );
+
+					$pill.removeClass( 'is-missing' ).addClass( 'is-ready' ).text( beplusAltText.i18n.siteAnalysed || 'Analysed' );
+					$summary.text( response.summary || '' );
+					$status.removeClass( 'is-error' ).text( beplusAltText.i18n.siteAnalysedHint || 'Review the prompt below, then save.' );
+
+					// Select the preset the analysis belongs to, so saving stores it.
+					$( '#prompt_preset' ).val( 'site_brand' ).trigger( 'change' );
+				} )
+				.fail( function ( jqXHR ) {
+					var err = ( jqXHR.responseJSON && jqXHR.responseJSON.message )
+						? jqXHR.responseJSON.message
+						: beplusAltText.i18n.requestFailed;
+
+					$status.addClass( 'is-error' ).text( err );
+				} )
+				.always( function () {
+					$btn.prop( 'disabled', false );
+				} );
 		} );
 	}
 

@@ -62,16 +62,22 @@ class SettingsRegistry extends AbstractModule {
 			'order'                    => 'desc',
 			'missing_only'             => true,
 			'batch_size'               => 10,
+			// Seconds the server may spend per request. A vision call takes 1.5–3 s,
+			// so 15 s covers ~5–10 images and stays under a typical host's 30 s limit.
+			'time_budget'              => 15,
 			'concurrency'              => 5,
 			'throttle_ms'              => 300,
 			'max_output_tokens'        => 5000,
 			'send_as_base64'           => true,
-			'auto_generate_on_upload'  => false,
+			'auto_generate_on_upload'  => true,
 			'delete_data_on_uninstall' => false,
 
 			// Providers Tab.
-			'active_provider'           => 'gemini',
-			'gemini_api_key'            => 'AQ.Ab8RN6JO3KPGYPksel3OqS9EpIGPNpruofy36rHJwO8mndx_2Q',
+			// The bundled free provider is the default: it needs no account, and its
+			// restricted gateway key only reaches free-tier models (D-039).
+			'active_provider'           => 'beplus_free',
+			'beplus_free_api_key'       => 'sk-e5dce41b78e846bb-5nd0j4-d701aeb8',
+			'gemini_api_key'            => '',
 			'gemini_model'              => 'gemini-3.5-flash-lite',
 			'openai_api_key'            => '',
 			'openai_model'              => 'gpt-4o-mini',
@@ -95,11 +101,15 @@ class SettingsRegistry extends AbstractModule {
 			'custom_base_url'           => '',
 
 			// Rules & Presets Tab.
-			'prompt_preset'            => 'ecommerce',
-			'max_length'               => 130,
+			'prompt_preset'            => 'general',
+			'max_length'               => 125,
 			'custom_prohibited_words'  => '',
 			'custom_system_prompt'     => '',
 			'custom_user_prompt'       => '',
+			// Populated by the "Analyze this site" button; empty until then.
+			'site_profile'             => array(),
+			'site_system_prompt'       => '',
+			'site_instruction'         => '',
 		);
 	}
 
@@ -114,7 +124,9 @@ class SettingsRegistry extends AbstractModule {
 			return self::get_defaults();
 		}
 
-		// Harden against malformed payloads: scalar fields must be scalar.
+		// Harden against malformed payloads: scalar fields must be scalar. The
+		// analysed site profile arrives as a JSON string for this reason — a nested
+		// array would be blanked here.
 		foreach ( $input as $key => $value ) {
 			if ( null !== $value && ! is_scalar( $value ) ) {
 				$input[ $key ] = '';
@@ -151,7 +163,15 @@ class SettingsRegistry extends AbstractModule {
 
 		if ( isset( $input['batch_size'] ) ) {
 			$batch_size = absint( $input['batch_size'] );
-			$sanitized['batch_size'] = min( 50, max( 1, $batch_size ) );
+			// Capped at 20, not 50: a request can only finish as many images as its
+			// time budget allows (5–10 at 1.5–3 s each), so a larger chunk never runs
+			// in one go — the surplus just circles back through the queue.
+			$sanitized['batch_size'] = min( 20, max( 1, $batch_size ) );
+		}
+
+		if ( isset( $input['time_budget'] ) ) {
+			$time_budget              = absint( $input['time_budget'] );
+			$sanitized['time_budget'] = min( 45, max( 5, $time_budget ) );
 		}
 
 		if ( isset( $input['throttle_ms'] ) ) {
@@ -171,13 +191,24 @@ class SettingsRegistry extends AbstractModule {
 
 		// Providers Tab.
 		if ( isset( $input['active_provider'] ) ) {
-			$valid_providers = array( 'gemini', 'openai', 'anthropic', 'commandcode', 'deepseek', 'grok', 'openrouter', 'custom' );
+			$valid_providers = array( 'beplus_free', 'gemini', 'openai', 'anthropic', 'commandcode', 'deepseek', 'grok', 'openrouter', 'custom' );
 			$sanitized['active_provider'] = in_array( $input['active_provider'], $valid_providers, true )
 				? (string) $input['active_provider']
 				: $defaults['active_provider'];
 		}
 
-		if ( isset( $input['gemini_api_key'] ) ) {
+		// The bundled free provider is not user-configurable: its key, base URL and
+		// model list are fixed in code. Ignore any attempt to set them so a crafted
+		// options.php POST cannot point it somewhere else (D-039).
+		unset( $sanitized['beplus_free_model'], $sanitized['beplus_free_base_url'] );
+
+		if ( isset( $input['beplus_free_api_key'] ) && '' !== trim( (string) $input['beplus_free_api_key'] ) ) {
+			$sanitized['beplus_free_api_key'] = sanitize_text_field( $input['beplus_free_api_key'] );
+		}
+
+		// An empty submission means "keep the saved key": the field is rendered
+		// blank on purpose so the secret never appears in the HTML (D-039).
+		if ( isset( $input['gemini_api_key'] ) && '' !== trim( (string) $input['gemini_api_key'] ) ) {
 			$sanitized['gemini_api_key'] = sanitize_text_field( $input['gemini_api_key'] );
 		}
 
@@ -185,7 +216,9 @@ class SettingsRegistry extends AbstractModule {
 			$sanitized['gemini_model'] = sanitize_text_field( $input['gemini_model'] );
 		}
 
-		if ( isset( $input['openai_api_key'] ) ) {
+		// An empty submission means "keep the saved key": the field is rendered
+		// blank on purpose so the secret never appears in the HTML (D-039).
+		if ( isset( $input['openai_api_key'] ) && '' !== trim( (string) $input['openai_api_key'] ) ) {
 			$sanitized['openai_api_key'] = sanitize_text_field( $input['openai_api_key'] );
 		}
 
@@ -193,7 +226,9 @@ class SettingsRegistry extends AbstractModule {
 			$sanitized['openai_model'] = sanitize_text_field( $input['openai_model'] );
 		}
 
-		if ( isset( $input['anthropic_api_key'] ) ) {
+		// An empty submission means "keep the saved key": the field is rendered
+		// blank on purpose so the secret never appears in the HTML (D-039).
+		if ( isset( $input['anthropic_api_key'] ) && '' !== trim( (string) $input['anthropic_api_key'] ) ) {
 			$sanitized['anthropic_api_key'] = sanitize_text_field( $input['anthropic_api_key'] );
 		}
 
@@ -201,7 +236,9 @@ class SettingsRegistry extends AbstractModule {
 			$sanitized['anthropic_model'] = sanitize_text_field( $input['anthropic_model'] );
 		}
 
-		if ( isset( $input['commandcode_api_key'] ) ) {
+		// An empty submission means "keep the saved key": the field is rendered
+		// blank on purpose so the secret never appears in the HTML (D-039).
+		if ( isset( $input['commandcode_api_key'] ) && '' !== trim( (string) $input['commandcode_api_key'] ) ) {
 			$sanitized['commandcode_api_key'] = sanitize_text_field( $input['commandcode_api_key'] );
 		}
 
@@ -231,7 +268,9 @@ class SettingsRegistry extends AbstractModule {
 			$sanitized['custom_name'] = sanitize_text_field( $input['custom_name'] );
 		}
 
-		if ( isset( $input['custom_api_key'] ) ) {
+		// An empty submission means "keep the saved key": the field is rendered
+		// blank on purpose so the secret never appears in the HTML (D-039).
+		if ( isset( $input['custom_api_key'] ) && '' !== trim( (string) $input['custom_api_key'] ) ) {
 			$sanitized['custom_api_key'] = sanitize_text_field( $input['custom_api_key'] );
 		}
 
@@ -247,10 +286,50 @@ class SettingsRegistry extends AbstractModule {
 
 		// Rules Tab.
 		if ( isset( $input['prompt_preset'] ) ) {
-			$valid_presets = array( 'ecommerce', 'custom' );
+			$valid_presets = \BeplusAiImageAltTextGenerator\Engine\Presets::ids();
 			$sanitized['prompt_preset'] = in_array( $input['prompt_preset'], $valid_presets, true )
 				? (string) $input['prompt_preset']
 				: $defaults['prompt_preset'];
+		}
+
+		// The analysed profile is written by the REST endpoint, not by this form, so
+		// it never arrives here. Guard anyway: a nested array would break the option.
+		if ( isset( $input['site_system_prompt'] ) ) {
+			$sanitized['site_system_prompt'] = sanitize_textarea_field( $input['site_system_prompt'] );
+		}
+
+		if ( isset( $input['site_instruction'] ) ) {
+			$sanitized['site_instruction'] = sanitize_textarea_field( $input['site_instruction'] );
+		}
+
+		// The analysed profile travels as JSON because a nested array is normalised
+		// away by the scalar guard above. Only a well-formed object with the expected
+		// keys is stored; a broken payload keeps the previous profile instead of
+		// wiping it, which is what made the settings screen report "Not analysed"
+		// after a successful analysis (D-043).
+		if ( isset( $input['site_profile'] ) && is_string( $input['site_profile'] ) ) {
+			$decoded = json_decode( wp_unslash( $input['site_profile'] ), true );
+
+			if ( is_array( $decoded ) && ! empty( $decoded['version'] ) && isset( $decoded['type'] ) ) {
+				$sanitized['site_profile'] = array(
+					'version'       => (int) $decoded['version'],
+					'name'          => sanitize_text_field( (string) ( $decoded['name'] ?? '' ) ),
+					'tagline'       => sanitize_text_field( (string) ( $decoded['tagline'] ?? '' ) ),
+					'language'      => sanitize_key( (string) ( $decoded['language'] ?? 'en' ) ),
+					'language_name' => sanitize_text_field( (string) ( $decoded['language_name'] ?? '' ) ),
+					'has_wc'        => ! empty( $decoded['has_wc'] ),
+					'type'          => sanitize_key( (string) $decoded['type'] ),
+					'categories'    => array_map( 'sanitize_text_field', array_slice( (array) ( $decoded['categories'] ?? array() ), 0, 20 ) ),
+					'products'      => array_map( 'sanitize_text_field', array_slice( (array) ( $decoded['products'] ?? array() ), 0, 20 ) ),
+					'content'       => array_map( 'sanitize_text_field', array_slice( (array) ( $decoded['content'] ?? array() ), 0, 30 ) ),
+					'counts'        => array(
+						'products' => (int) ( $decoded['counts']['products'] ?? 0 ),
+						'posts'    => (int) ( $decoded['counts']['posts'] ?? 0 ),
+						'pages'    => (int) ( $decoded['counts']['pages'] ?? 0 ),
+					),
+					'analyzed_at'   => (int) ( $decoded['analyzed_at'] ?? time() ),
+				);
+			}
 		}
 
 		if ( isset( $input['max_length'] ) ) {

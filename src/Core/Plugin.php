@@ -75,10 +75,14 @@ class Plugin {
 		$stored = is_array( $stored ) ? $stored : array();
 		$dirty  = false;
 
-		// The vintage preset was removed; fall back to the generic e-commerce one.
-		if ( isset( $stored['prompt_preset'] ) && 'vintage' === $stored['prompt_preset'] ) {
-			$stored['prompt_preset'] = 'ecommerce';
-			$dirty                   = true;
+		// Presets were renamed: `vintage` became `ecommerce`, and `ecommerce` became
+		// the site-neutral `general` now that the e-commerce formula is its own,
+		// more specific preset (D-040). Existing installs keep a working formula.
+		if ( isset( $stored['prompt_preset'] ) ) {
+			if ( 'vintage' === $stored['prompt_preset'] ) {
+				$stored['prompt_preset'] = 'ecommerce';
+				$dirty                   = true;
+			}
 		}
 
 		if ( ! get_option( 'beplus_alt_text_settings_migrated' ) ) {
@@ -216,6 +220,9 @@ class Plugin {
 
 		$model_controller = new ModelController();
 		$model_controller->register_routes();
+
+		$site_controller = new \BeplusAiImageAltTextGenerator\REST\SiteProfileController();
+		$site_controller->register_routes();
 
 		$log_controller = new LogController();
 		$log_controller->register_routes();

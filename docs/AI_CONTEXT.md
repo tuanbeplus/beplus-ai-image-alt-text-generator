@@ -4,7 +4,7 @@
 
 **Beplus AI Image Alt Text Generator** inspects images (WooCommerce products, product categories, pages and the Media Library) with a Vision AI provider and writes SEO-optimised, accessibility-compliant `alt` text into `_wp_attachment_image_alt`.
 
-It exists to close an audit finding on a client shop where 88% of image tags had `alt=""`. The code base is intended for WordPress.org, so no client-specific rule lives in the code: presets are `ecommerce` (default) and `custom`, and the prohibited-term list is a setting. The old `vintage` preset was removed on 2026-11-20.
+The code base is intended for WordPress.org, so no client-specific rule lives in the code. Four prompt presets ship (D-040): `general` (default, any website), `ecommerce` (product photography), `site_brand` (generated from the current install) and `custom`. The prohibited-term list belongs to the preset, not to a global constant.
 
 ## Start here
 
@@ -47,7 +47,7 @@ It exists to close an audit finding on a client shop where 88% of image tags had
 
 _Updated 2026-11-20._
 
-- Version 1.0.0, feature-complete for the Vintage Football Shop task. The generator table browses the Media Library page by page (search, missing-only, name/date sort, 25–500 per page) in 6–12 queries per page regardless of library size (D-031).
+- Version 1.0.0. The generator table browses the Media Library page by page (search, missing-only, name/date sort, 25–500 per page) in 6–12 queries per page regardless of library size (D-031).
 - Settings are **URL-tabbed server-side rendering**: one form per settings tab, one panel at a time. Do not reintroduce client-side tab hijacking (an earlier `preventDefault()` version broke tab switching).
 - `sanitize_settings()` is **merge-based**: it starts from `array_merge( defaults, stored option )` and only overwrites keys present in the submission.
 - Model lists are **bundled**, not discovered: the Providers tab renders every dropdown from `Providers\ModelCatalog` and makes no outbound request (D-038). Add a vision-capable model by editing that catalogue in the release, then bump the version. Never add a text-only or image-generation model; five failures in a row abort a run (D-032). Manual entry stays available on every card.

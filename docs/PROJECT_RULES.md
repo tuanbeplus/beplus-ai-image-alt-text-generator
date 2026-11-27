@@ -105,6 +105,6 @@ root [`AGENTS.md`](../AGENTS.md).
 | Reset settings from `get_defaults()` on every save | Wiped other tabs (2026-11-17). Use merge-based sanitization. |
 | Require `vendor/` at runtime | WordPress.org builds exclude it; the manual PSR-4 fallback must keep working. |
 | Ship a hard-coded Gemini model list as the only option | Google retires models; discovery + free-text entry are required. |
-| Hard-code Vintage Football rules into provider code | They are a preset; the plugin must work for general stores. |
+| Hard-code one client's brand rules into provider or validator code | The plugin ships on WordPress.org; rules belong to a preset (D-040). |
 | Reintroduce a dry-run / `mode` parameter | The flow is scan → generate only (D-005). |
 | Build media SQL from raw request arrays | Filters are sanitized in `MediaQuery::filters()`; `orderby` is a whitelist and values are bound with `$wpdb->prepare`. |

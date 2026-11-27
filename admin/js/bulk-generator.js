@@ -24,6 +24,7 @@
 			done: 0,
 			startTime: 0,
 			batchSize: 25,
+			timeBudget: 15,
 			snapshotDone: false,
 			singleRow: false,
 			singleRowId: 0,
@@ -143,6 +144,10 @@
 		// used the hard-coded default and ignored the setting.
 		state.batchSize = parseInt( beplusAltText.settings.batch_size, 10 ) || 10;
 
+		// Server-side time budget per request. Bounded again on the server (5–45 s);
+		// the browser value only decides how much work to ask for in one call.
+		state.timeBudget = parseInt( beplusAltText.settings.time_budget, 10 ) || 15;
+
 		// One row is pointless to parallelise, and the localized value lets the
 		// setting be lowered without a rebuild.
 		var requested = parseInt( beplusAltText.settings.concurrency, 10 );
@@ -155,6 +160,7 @@
 		initClearAlt();
 		initMediaAltButtons();
 		initScrollTop();
+		initQuickSetup();
 
 		loadPage( state.page, { pushUrl: false } );
 	} );
@@ -1172,7 +1178,7 @@
 				attachment_ids: chunk,
 				is_first_batch: sendSnapshot,
 				all_target_ids: ( sendSnapshot && ! state.allOut ) ? ( state.snapshotIds.length ? state.snapshotIds : chunk ) : [],
-				time_budget: 15
+				time_budget: state.timeBudget || 15
 			} ),
 			contentType: 'application/json; charset=utf-8',
 			dataType: 'json'
@@ -1261,6 +1267,24 @@
 				state.successCount++;
 				state.consecutiveErrors = 0;
 				state.statuses[ id ] = 'saved';
+			} else if ( 'quota' === item.error_kind ) {
+				// The bundled free allowance is spent for the day. Every further
+				// request would fail identically, so stop the run instead of
+				// painting the rest of the table red. `done` is advanced by the
+				// caller, which counts the whole chunk.
+				state.statuses[ id ] = 'error';
+
+				if ( ! state.stopReason ) {
+					state.stopReason = item.error || beplusAltText.i18n.quotaExhausted;
+				}
+			} else if ( 'no_vision' === item.error_kind ) {
+				// The chosen model cannot read images. Every remaining image would
+				// produce another guess, so stop before the table fills with them.
+				state.statuses[ id ] = 'error';
+
+				if ( ! state.stopReason ) {
+					state.stopReason = item.error || beplusAltText.i18n.modelNoVision;
+				}
 			} else if ( 'remaining' !== item.status ) {
 				state.errorCount++;
 				state.consecutiveErrors++;
@@ -1799,21 +1823,7 @@
 		}
 
 		if ( $wrap.closest( '.media-modal' ).length ) {
-			// The details sidebar has no data-id of its own: ask the media frame,
-			// then the selected grid item. Never fall back to #post_ID here — that
-			// is the post being edited, not the attachment in the modal.
-			if ( window.wp && wp.media && wp.media.frame ) {
-				var mediaState = wp.media.frame.state && wp.media.frame.state();
-				var selection = mediaState && mediaState.get ? mediaState.get( 'selection' ) : null;
-				var model = selection && selection.first ? selection.first() : null;
-
-				if ( model && model.id ) {
-					return parseInt( model.id, 10 );
-				}
-			}
-
-			var $selected = $( '.media-modal li.attachment.selected' ).first();
-			id = parseInt( $selected.attr( 'data-id' ), 10 );
+			id = modalAttachmentId();
 
 			return id > 0 ? id : 0;
 		}
@@ -1827,6 +1837,73 @@
 		var match = /postid-(\d+)/.exec( document.body.className );
 
 		return match ? parseInt( match[ 1 ], 10 ) : 0;
+	}
+
+	/**
+	 * Ask the open media frame which attachment it is showing.
+	 *
+	 * Three sources, most reliable first:
+	 *
+	 *  1. The frame's single model. The Edit Attachment modal
+	 *     (`frame: 'edit-attachments'`) is built with `model:` and exposes that
+	 *     attachment directly — it has no selection to read.
+	 *  2. A selection. `wp.media.frame` is only assigned by `wp.media.editor`
+	 *     (the "Add Media" button), so it is empty in the Media Library grid
+	 *     modal, which uses `wp.media.frames.browse` instead.
+	 *  3. The highlighted grid item, for a frame whose details pane is open.
+	 *
+	 * @return {number} Attachment ID, or 0.
+	 */
+	function modalAttachmentId() {
+		if ( ! window.wp || ! wp.media ) {
+			return 0;
+		}
+
+		// Every open frame, so a modal opened from anywhere is covered.
+		var frames = [];
+
+		if ( wp.media.frames ) {
+			Object.keys( wp.media.frames ).forEach( function ( key ) {
+				if ( wp.media.frames[ key ] ) {
+					frames.push( wp.media.frames[ key ] );
+				}
+			} );
+		}
+
+		if ( wp.media.frame ) {
+			frames.push( wp.media.frame );
+		}
+
+		for ( var i = 0; i < frames.length; i++ ) {
+			var frame = frames[ i ];
+
+			// 1. A single-model frame (Edit Attachment).
+			var own = frame.model && frame.model.get ? frame.model.get( 'id' ) : 0;
+
+			if ( own ) {
+				return parseInt( own, 10 );
+			}
+
+			// 2. A frame's current selection.
+			try {
+				var state = typeof frame.state === 'function' ? frame.state() : null;
+				var selection = state && typeof state.get === 'function' ? state.get( 'selection' ) : null;
+				var first = selection && typeof selection.first === 'function' ? selection.first() : null;
+				var selected = first && first.get ? first.get( 'id' ) : 0;
+
+				if ( selected ) {
+					return parseInt( selected, 10 );
+				}
+			} catch ( e ) {
+				// A frame that has not finished opening can throw here.
+			}
+		}
+
+		// 3. The highlighted grid item.
+		var $selected = $( '.media-modal li.attachment.selected' ).first();
+		var gridId = parseInt( $selected.attr( 'data-id' ), 10 );
+
+		return gridId > 0 ? gridId : 0;
 	}
 
 	/**
@@ -1861,7 +1938,7 @@
 				attachment_ids: [ id ],
 				is_first_batch: true,
 				all_target_ids: [ id ],
-				time_budget: 15
+				time_budget: state.timeBudget || 15
 			} ),
 			contentType: 'application/json; charset=utf-8',
 			dataType: 'json'
@@ -1919,6 +1996,56 @@
 	 * long scroll. The button tracks the table: it appears once the top of the
 	 * table has scrolled past the viewport top and sits bottom-right.
 	 */
+	/**
+	 * First-run walkthrough: dismiss it for this user.
+	 *
+	 * The overlay is rendered server-side only when the install is incomplete, so the
+	 * only client job is remembering the dismissal. "Remind me later" hides it for the
+	 * rest of this page view without writing anything.
+	 */
+	function initQuickSetup() {
+		var $overlay = $( '#beplus-quick-setup' );
+
+		if ( ! $overlay.length ) {
+			return;
+		}
+
+		function dismiss( permanent ) {
+			$overlay.slideUp( 160, function () {
+				$( this ).remove();
+			} );
+
+			if ( ! permanent ) {
+				return;
+			}
+
+			$.ajax( {
+				url: beplusAltText.restUrl + 'site/setup-dismissed',
+				method: 'POST',
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
+				},
+				dataType: 'json'
+			} );
+		}
+
+		$( '#beplus-quick-setup-done, #beplus-quick-setup-close' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			dismiss( true );
+		} );
+
+		$( '#beplus-quick-setup-later' ).on( 'click', function ( e ) {
+			e.preventDefault();
+			dismiss( false );
+		} );
+
+		$( document ).on( 'keydown', function ( e ) {
+			if ( 'Escape' === e.key ) {
+				dismiss( false );
+			}
+		} );
+	}
+
 	function initScrollTop() {
 		var $btn = $( '#beplus-scroll-top' );
 

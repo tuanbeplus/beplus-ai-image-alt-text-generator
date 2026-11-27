@@ -26,6 +26,46 @@ class GeminiProvider extends AbstractProvider {
 	}
 
 	/**
+	 * Endpoint root for `generateContent`.
+	 *
+	 * Kept in one place so a subclass can reuse the transport without repeating the
+	 * host. The key travels in a header (see `auth_headers()`), never in the URL, so
+	 * it cannot leak into an access log.
+	 *
+	 * @return string
+	 */
+	protected function api_root(): string {
+		return 'https://generativelanguage.googleapis.com/v1beta';
+	}
+
+	/**
+	 * Request headers carrying the credential.
+	 *
+	 * Google accepts `x-goog-api-key` for every `generateContent` call, which keeps
+	 * the secret out of the query string.
+	 *
+	 * @return array<string, string>
+	 */
+	protected function auth_headers(): array {
+		return array( 'x-goog-api-key' => $this->get_api_key() );
+	}
+
+	/**
+	 * Build the `generateContent` URL for a model.
+	 *
+	 * @param string $clean_model Model id without the `models/` prefix.
+	 * @param string $version     API version segment (`v1beta` or `v1`).
+	 * @return string
+	 */
+	protected function generate_url( string $clean_model, string $version = 'v1beta' ): string {
+		return sprintf(
+			'https://generativelanguage.googleapis.com/%s/models/%s:generateContent',
+			$version,
+			rawurlencode( $clean_model )
+		);
+	}
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function get_name(): string {
@@ -70,12 +110,7 @@ class GeminiProvider extends AbstractProvider {
 
 		$model       = $this->get_model();
 		$clean_model = preg_replace( '#^models/#', '', trim( $model ) );
-		$key         = $this->get_api_key();
-		$url         = sprintf(
-			'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s',
-			rawurlencode( $clean_model ),
-			rawurlencode( $key )
-		);
+		$url         = $this->generate_url( $clean_model );
 
 		$body = array(
 			'contents' => array(
@@ -87,16 +122,11 @@ class GeminiProvider extends AbstractProvider {
 			),
 		);
 
-		$response = $this->post_json( $url, array(), $body, 15 );
+		$response = $this->post_json( $url, $this->auth_headers(), $body, 15 );
 
 		// Fallback to v1 endpoint if v1beta returns 404.
 		if ( ! $response['success'] && 404 === $response['status'] ) {
-			$url_v1   = sprintf(
-				'https://generativelanguage.googleapis.com/v1/models/%s:generateContent?key=%s',
-				rawurlencode( $clean_model ),
-				rawurlencode( $key )
-			);
-			$response = $this->post_json( $url_v1, array(), $body, 15 );
+			$response = $this->post_json( $this->generate_url( $clean_model, 'v1' ), $this->auth_headers(), $body, 15 );
 		}
 
 		if ( ! $response['success'] ) {
@@ -115,6 +145,19 @@ class GeminiProvider extends AbstractProvider {
 	}
 
 	/**
+	 * Output budget for one generation request.
+	 *
+	 * A Gemini reply needs about 60 tokens. The cap is 2000 rather than the generic
+	 * 4000 because a Gemini model past that point spends the budget on reasoning
+	 * that never reaches the answer, so a larger ceiling only costs money.
+	 *
+	 * @return int
+	 */
+	protected function max_output_tokens(): int {
+		return min( 2000, parent::max_output_tokens() );
+	}
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function generate_alt_text( array $image_data, array $context, array $options = array() ): array {
@@ -130,13 +173,8 @@ class GeminiProvider extends AbstractProvider {
 		$clean_model = preg_replace( '#^models/#', '', trim( $model ) );
 		$prompt      = $options['prompt'] ?? '';
 		$sys_prompt  = trim( (string) ( $options['system_prompt'] ?? '' ) );
-		$key         = $this->get_api_key();
 
-		$url = sprintf(
-			'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s',
-			rawurlencode( $clean_model ),
-			rawurlencode( $key )
-		);
+		$url = $this->generate_url( $clean_model );
 
 		// Resolve image bytes as Base64 for Gemini.
 		$base64_data = $image_data['base64_clean'] ?? '';
@@ -176,7 +214,7 @@ class GeminiProvider extends AbstractProvider {
 			),
 			'generationConfig' => array(
 				'temperature'     => 0.2,
-				'maxOutputTokens' => 100,
+				'maxOutputTokens' => $this->max_output_tokens(),
 			),
 		);
 
@@ -189,16 +227,11 @@ class GeminiProvider extends AbstractProvider {
 			);
 		}
 
-		$response = $this->post_json( $url, array(), $body, 40 );
+		$response = $this->post_json( $url, $this->auth_headers(), $body, 40 );
 
 		// Fallback to v1 endpoint if v1beta returns 404.
 		if ( ! $response['success'] && 404 === $response['status'] ) {
-			$url_v1   = sprintf(
-				'https://generativelanguage.googleapis.com/v1/models/%s:generateContent?key=%s',
-				rawurlencode( $clean_model ),
-				rawurlencode( $key )
-			);
-			$response = $this->post_json( $url_v1, array(), $body, 40 );
+			$response = $this->post_json( $this->generate_url( $clean_model, 'v1' ), $this->auth_headers(), $body, 40 );
 		}
 
 		if ( ! $response['success'] ) {

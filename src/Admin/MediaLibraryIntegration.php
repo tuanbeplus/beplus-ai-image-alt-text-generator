@@ -9,13 +9,36 @@
 namespace BeplusAiImageAltTextGenerator\Admin;
 
 use BeplusAiImageAltTextGenerator\Core\AbstractModule;
+use BeplusAiImageAltTextGenerator\Core\Logger;
 use BeplusAiImageAltTextGenerator\Batch\BatchProcessor;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Media Library column, the quick generate button, and the upload hook.
+ */
 class MediaLibraryIntegration extends AbstractModule {
+
+	/**
+	 * How many images a single upload request may auto-generate before deferring.
+	 *
+	 * A vision call takes 1.5–3 s; past a handful the upload request reaches the
+	 * host's `max_execution_time` and dies with no alt text and a broken upload.
+	 */
+	private const MAX_UPLOAD_PER_REQUEST = 5;
+
+	/**
+	 * Attachments already handled during this request.
+	 *
+	 * A bulk upload fires `add_attachment` once per file inside a single request, and
+	 * every snapshot opened a file. One backup for the whole request keeps the write
+	 * path reversible without leaving 50 files behind.
+	 *
+	 * @var array<int, int>
+	 */
+	private static array $handled_in_request = array();
 
 	/**
 	 * {@inheritDoc}
@@ -70,18 +93,53 @@ class MediaLibraryIntegration extends AbstractModule {
 	}
 
 	/**
-	 * Automatically generate alt text when a new image attachment is uploaded (if enabled in settings).
+	 * Automatically generate alt text when a new image attachment is uploaded.
+	 *
+	 * Enabled by default so a new install fills its alt text without visiting the
+	 * settings screen. Writes to the same meta key as every other path, so it takes a
+	 * snapshot first (D-004).
+	 *
+	 * A bulk upload fires this hook once per file inside one request; the snapshot is
+	 * taken once per request, and past a small number of files the work is deferred to
+	 * the Bulk Generator instead of risking a timeout in the upload request.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 * @return void
 	 */
 	public function handle_auto_generate_on_upload( int $attachment_id ): void {
 		$settings = beplus_ai_image_alt_text_generator_get_settings();
+
 		if ( empty( $settings['auto_generate_on_upload'] ) || ! wp_attachment_is_image( $attachment_id ) ) {
 			return;
 		}
 
-		// Run in background if possible or synchronous.
+		$first_in_request = empty( self::$handled_in_request );
+
+		// A gallery import would otherwise make dozens of sequential vision calls in
+		// the upload request, which times out before it finishes. Leave those to the
+		// Bulk Generator, where each request has a time budget.
+		if ( count( self::$handled_in_request ) >= self::MAX_UPLOAD_PER_REQUEST ) {
+			if ( 0 === count( self::$handled_in_request ) % self::MAX_UPLOAD_PER_REQUEST ) {
+				Logger::log(
+					'upload',
+					'Bulk upload: auto-generation skipped, use the Bulk Generator.',
+					array( 'count' => count( self::$handled_in_request ) )
+				);
+			}
+
+			return;
+		}
+
+		// One snapshot for the whole upload request, not one per file.
+		if ( $first_in_request ) {
+			\BeplusAiImageAltTextGenerator\Storage\BackupManager::create_snapshot(
+				array( $attachment_id ),
+				'Auto-generated on upload'
+			);
+		}
+
+		self::$handled_in_request[] = $attachment_id;
+
 		BatchProcessor::process_single( $attachment_id, $settings, true );
 	}
 }

@@ -85,12 +85,13 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 ## D-022 — A bundled Gemini key is the free default
 
-**Status:** Active
-**Decision:** `get_defaults()` ships a Gemini key and `gemini-3.5-flash-lite`. An empty saved key or the old `gemini-flash-latest` model falls back to that pair. A key the user saves replaces it.
+**Status:** Superseded by D-039 (the bundled key was removed on 2026-11-27)
 
-**Why:** The plugin should generate alt text without forcing every install to create a Gemini key.
+**Decision (historical):** `get_defaults()` shipped a Gemini key so a fresh install could generate alt text without creating one. An empty saved key fell back to that pair.
 
-**Consequence:** The key is in the plugin source. Do not also put it in `wp_localize_script`. Replacing it is a settings change, not a code change, once a site has saved its own key.
+**Why it was dropped:** The key lived in the plugin source, so it was readable by anyone who downloaded the plugin and could not be revoked or rotated. The free allowance it drew from was the same allowance every install shared. When a separate bundled provider (`beplus_free`, D-039) took over the "works out of the box" job, the Gemini key had no purpose left and only added an unrevocable secret.
+
+**Consequence:** `gemini_api_key` defaults to `''` and `includes/common.php` no longer substitutes the shipped value, so an empty Gemini key is a real *not configured* state that surfaces as the "Missing API Key" pill instead of silently working. A user who wants Gemini supplies their own key. Do not reintroduce a first-party credential in `get_defaults()`; `bin/verify.php` asserts that `beplus_free_api_key` is the only key the plugin ships.
 
 ## D-010 — API keys never reach the browser
 
@@ -236,7 +237,7 @@ Implementation decisions future maintainers should preserve or intentionally sup
 
 **Why:** The previous “fall back to the first configured provider” behaviour made a misconfigured selection invisible. On a default install Gemini always counts as configured (bundled free key), so selecting Command Code without a key still produced alt text — from Gemini — while the generator page reported Gemini, which looks like the setting was ignored.
 
-**Consequence:** A missing key is a hard error, not a quiet downgrade. The bundled Gemini key keeps a fresh install working because Gemini is the default `active_provider`. Do not reintroduce an automatic fallback; if a fallback is ever wanted it must be explicit in the UI and in the response.
+**Consequence:** A missing key is a hard error, not a quiet downgrade. The bundled free provider (D-039) keeps a fresh install working, so there is no need for a fallback. Do not reintroduce an automatic fallback; if one is ever wanted it must be explicit in the UI and in the response.
 
 ## D-029 — No product editor metabox
 
@@ -324,6 +325,101 @@ Implementation decisions future maintainers should preserve or intentionally sup
 **Why:** The previous check was `strpos( $gen_result['error'], '429' )`, but every provider replaces `API error (429): …` with the API's own `error.message` ("quota exceeded", "rate limit reached", "Number of requests has exceeded"), none of which contains the code. The retry therefore never fired, so a rate limit became a permanent `error` row and could trip the five-failure guard.
 
 **Consequence:** Never decide a retry from a human-readable message when the HTTP status is available. `Retry-After` is parsed as seconds or an HTTP date and capped at 120 s; a 429 without the header waits 5 s, a non-429 without it waits 0. `bin/test-rate-limit.php` drives the whole path with a stub provider and `bin/test-pool.mjs` / `bin/test-pool-edge.mjs` cover the pool algorithm.
+
+## D-043 — Setup is visible on the generator, and the profile is persisted
+
+**Status:** Active
+
+**Decision:** Three additions to the generator screen and one fix to the settings screen.
+
+1. **Setup summary card** below the header: the active provider (with a Ready/Missing-key pill), the prompt formula label, and the maximum alt-text length — each with a link to the settings tab that owns it (`&tab=providers` or `&tab=rules`). A new install lands on this screen, not in Settings, so the values that decide the output have to be visible here.
+2. **First-run walkthrough** (`#beplus-quick-setup`): a fixed panel with three steps — provider configured, prompt formula chosen, at least one image with alt text — a progress bar and a "Step N of M" count. It renders server-side **only** when a step fails and the current user has not dismissed it; `POST /site/setup-dismissed` writes user meta `beplus_quick_setup_dismissed`. "Remind me later" hides it for this page view without writing.
+3. **`auto_generate_on_upload` now defaults to `true`**, so a fresh install fills alt text without visiting settings. The upload hook is capped at `MAX_UPLOAD_PER_REQUEST` (5) images per request and takes **one** snapshot per request rather than one per file: a gallery import would otherwise run dozens of vision calls inside the upload request and leave dozens of backup files.
+4. **The analysed profile is persisted.** `site_profile` travels as a JSON string in a hidden input, because `sanitize_settings()` blanks any non-scalar value — an array field was wiped on every save.
+
+**Why:** The settings screen is not where a new user starts. Without a summary they generated with whatever default happened to ship, and only discovered the provider or formula later. The profile bug was concrete: analysing the site filled both textareas, saving stored the prompt, and the card still said "Not analysed" because `site_profile` had never been written — the analyse endpoint previews by design and nothing called `/site/apply`.
+
+**Consequence:** `stored_profile()` now recovers a missing profile from the saved prompt by re-running the cached analysis, so an install that hit the bug heals itself instead of asking the user to analyse again. Keep that guard: it only fires when a generated prompt exists, so an install that never analysed still reports correctly. Do not "simplify" the profile field back into an array — the scalar guard will silently drop it. The walkthrough is per user on purpose: the next admin should still see the steps on an unfinished install.
+
+## D-042 — The output budget is one setting, and the time budget is another
+
+**Status:** Active (supersedes the "hard-coded 100" behaviour of the first three providers)
+
+**Decision:** `SettingsRegistry::get_defaults()` holds `max_output_tokens` (5000) and a new `time_budget` (15, clamped 5–45). `batch_size` is clamped to **1–20**, not 1–50.
+
+`AbstractProvider::max_output_tokens()` is now the single implementation: it reads the setting and clamps to 100–4000. `GeminiProvider` narrows the ceiling to 2000 (`min( 2000, parent::max_output_tokens() )`); `OpenAICompatibleProvider` and `AnthropicProvider` inherit the base; `BeplusFreeProvider` overrides with a pinned 300.
+
+`BatchController` falls back to the saved `time_budget` instead of a literal 15, and `bulk-generator.js` sends `state.timeBudget`, read from the localized settings.
+
+**Why:** The setting shipped in the first commit but was only ever read by `OpenAICompatibleProvider`. Gemini, OpenAI and Anthropic each hard-coded `100`, so raising *Max Output Tokens* on those providers changed nothing — and a model that reasons before answering spent the 100 tokens on hidden reasoning and returned an empty string, which reads as a broken setting rather than a wrong model. Separately, `batch_size` allowed 50 while a 15 s request completes 5–10 images at 1.5–3 s each: the surplus never ran, it just circled back through the queue, and the number implied control the plugin did not have.
+
+**Consequence:** A user on their own key can now size the budget for a thinking model. The ceilings are not arbitrary: past 2000 a Gemini model spends the extra on reasoning that never reaches the answer, and a description needs ~60 tokens. Do not raise them to "fix" an empty reply — pick a non-thinking model instead. `BeplusFreeProvider` must keep its pinned 300: its credential is shared by every install (D-039), so its budget is not the user's to set. `time_budget` is the knob for slow hosts; keep it under `max_execution_time`. Every write path snapshots first, including `MediaLibraryIntegration::handle_auto_generate_on_upload()`, which used to be the one exception (D-004).
+
+## D-041 — A model that cannot see the image is never allowed to write alt text
+
+**Status:** Active
+
+**Decision:** Two independent guards, both in `Providers\OpenAICompatibleProvider`:
+
+1. **Before the request.** `Providers\ProviderCapabilities::supports_vision()` reads `GET {base}/models` once an hour and checks `capabilities.vision` (or OpenRouter's older `architecture.input_modalities`). When the gateway explicitly says `false`, the request is never sent and the result is `error_kind: 'no_vision'`. A gateway that publishes nothing yields **null — unknown**, not false, so an old gateway is not blocked.
+2. **After the request.** `ProviderCapabilities::looks_like_refusal()` rejects an answer whose opening is a refusal ("I cannot see…", "Please provide the image…"), or that talks about itself ("as a text-based AI", "I don't have the ability to process"). A caption that merely quotes those words ("A sign reading I cannot see the exit") is kept: the phrase must open the reply, within 12 characters.
+
+`error_kind: 'no_vision'` is a **run-level** condition. `BatchController` stops the chunk immediately, hands the untouched IDs back, and does not count it towards the five-failure guard; `bulk-generator.js` stops the run on the first one.
+
+**Why:** On 2026-11-27 a run with `recursive/flint-v1.0:free` reported `success` and stored **"A photograph of a pair of sneakers."** for a photo of a desk. The model had answered "I cannot see the image you are referring to" — an HTTP 200 with text, which `clean_alt_text()` accepted and `RuleValidator` could not catch (no banned word, no filler prefix, correct length). The user prompt carries enough context (title, category, filename) for a blind model to fabricate something plausible, which makes this the worst kind of failure: wrong, silent, and marked as saved.
+
+**Consequence:** Never store a model reply without checking it. Do not "fix" a refusal by retrying the same model — it cannot see. The bundled provider treats `no_vision` like an exhausted model and parks it for the day, moving to the next one, because its list mixes vision and text-only models. For a user-selected provider this is a hard stop: D-028 forbids silently substituting the model the user chose. When adding a provider or gateway, prefer one that publishes capabilities; the refusal check is a net for the rest, not a substitute.
+
+## D-040 — Four prompt presets, and one of them is generated from the site
+
+**Status:** Active (supersedes the preset half of D-031 and replaces the client-specific constants)
+
+**Decision:** `Engine\Presets` is the single registry of prompt formulas. Four ship:
+
+| id | For | System prompt | Banned terms |
+| --- | --- | --- | --- |
+| `general` (default) | any website | describes for a screen-reader user, no commerce wording | none |
+| `ecommerce` | product photography | product type, distinguishing attributes, detail shots | authenticity claims (`authentic`, `official`, `licensed`, `genuine`, `counterfeit`, `replica`, `fake`) |
+| `site_brand` | this install | generated by `Engine\SiteProfile` from the site itself | derived: the authenticity list only when the site looks like a shop |
+| `custom` | anyone | user-supplied | user-supplied |
+
+`PromptBuilder` reads its formula from the registry; it no longer holds a prompt string of its own. `RuleValidator::get_prohibited_words()` asks the preset for its list, so the per-provider ban is a property of the preset rather than a global constant.
+
+`Engine\SiteProfile::analyze()` reads the install — site name, tagline, language, WooCommerce presence, taxonomy names, and the **titles** of recent products/pages/posts — and classifies it as `shop`, `blog`, `brochure` or `site`. It never reads `post_content`, builder data or rendered markup, so the analysis is a handful of indexed queries and cannot leak page copy into a prompt (D-023). It is cached in a transient for an hour and costs no API call, which matters because the free tier is the scarce resource.
+
+`POST /site/analyze` returns the profile and the prompt it would produce **without writing anything**, so the user can read and edit it; `POST /site/apply` is the explicit save. Both are admin-only.
+
+**Why:** The plugin is distributed on WordPress.org, so no formula may assume what a site sells. The previous code had one hard-coded e-commerce prompt (wrong for a blog) plus a global prohibited list lifted from a single client shop — that list rewrote copy on every install, and the validator replaced banned words with `retro kit`, vocabulary that exists on exactly one kind of store.
+
+**Consequence:** A general site now bans nothing, which is correct: "official" is a normal word unless a shop is implying a licence it does not have. Do not restore a global ban list, and do not restore word *replacement* — removal plus tidying is the only site-neutral behaviour. `is_fragment()` treats a result of fewer than two words as empty so the caller reports an error instead of saving "A" (D-032).
+
+Changing the default preset to `general` matters for upgrades: an install that stored `ecommerce` keeps `ecommerce` (the formula it was already using), and a stored `vintage` is migrated to `ecommerce` in `Plugin::migrate_legacy_settings()`. Do not migrate `ecommerce` to `general` — that would silently change the wording of every existing install's output.
+
+Adding a preset means adding an entry to `Presets::all()` and, if it owns a prompt, either a method there or a saved field like `site_system_prompt`. The `beplus_alt_text.presets` filter exists for third parties.
+
+## D-039 — The bundled free provider hides the vendor and pins the model
+
+**Status:** Active (temporary — see "Consequence" for the exit plan)
+
+**Decision:** `Providers\BeplusFreeProvider` (`id: beplus_free`) is the default provider. It is an `OpenAICompatibleProvider` pointed at a restricted Beplus gateway, and it holds a **failover list of models** in `BeplusFreeProvider::models()`. `generate_alt_text()` walks that list and returns the first model that answers, so one exhausted or unavailable model does not fail a run.
+
+`Providers\QuotaState` parks a model that reports a quota/limit error in the option `beplus_free_quota` until the next midnight in `America/Los_Angeles`, keyed by `BeplusFreeProvider::slot( $model )`. A parked model drops out of `available_models()` and is not retried for the rest of the day; when every model is parked, `POST /batch/generate` refuses the chunk before encoding a single image and returns `error_kind: 'quota'`.
+
+Everything the user can see is brand-neutral: the card is titled "Beplus Vision (Free)", the picker shows one "automatic" entry rather than the nine upstream ids, no key field is rendered, and error text is scrubbed (`scrub_error()`) so neither the vendor, the model id nor the gateway host reaches a toast or the table. The error log still records the real text, because that is admin-only and is what makes a failure diagnosable.
+
+The model list, the output budget (300) and the base URL are **fixed in code**. `get_model()`, `max_output_tokens()`, `allows_budget_growth()` and `get_base_url()` all ignore settings, and `sanitize_settings()` unsets `beplus_free_model` / `_base_url`, so a crafted `options.php` POST cannot move this provider onto a different model, a longer completion or another host.
+
+**Why:** The plugin must generate alt text on a fresh install with no account. A separate id keeps the bundled allowance independent of the user's own provider keys, so saving a personal key does not overwrite the shared credential, and the shared credential is not exposed as an editable field. A list rather than a single model exists because the upstream free tier limits **per model**: when one runs dry the next is usually still usable.
+
+**Consequence — this is a stopgap.** The gateway host and the credential still appear in `src/Providers/BeplusFreeProvider.php`; hiding the transport from someone reading the source is impossible, so the guarantee is "no vendor name in the UI", not "the vendor is secret". The allowance is shared by every install, and the parked state is per-site, so a site that spends a model costs every other site one wasted request before they discover it. Only a small number of the listed models are vision-capable at any moment, and upstream availability changes without notice — that is exactly why the failover list exists.
+
+When Beplus' own gateway is ready, replace `BASE_URL` and the model list; delete the credential if the gateway then authenticates by site token. Do not remove the pieces that are correct regardless: pinned model list, pinned output budget, key never in the HTML, `stream: false` on every request, and `error_kind: 'quota'` being a run-level condition.
+
+Also part of this change, and permanent:
+
+- API keys are no longer rendered into the settings HTML. `type="password"` hides a value only on screen; the `value` attribute shipped the secret to anyone who opened the page source. `render_key_input()` leaves the field empty with a "key saved" placeholder, and an empty submission means "keep the stored key".
+- Gemini calls send the credential in the `x-goog-api-key` header instead of the `?key=` query parameter, so it cannot leak into a proxy or access log.
+- `OpenAICompatibleProvider` sends `stream: false` explicitly. The Beplus gateway streams by default, which returns SSE and breaks JSON decoding when the flag is absent.
 
 ## D-038 — Model lists are bundled, not discovered at render time
 

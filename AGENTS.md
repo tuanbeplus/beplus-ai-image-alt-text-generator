@@ -134,14 +134,14 @@ Newest first. **Hard cap: 8 lines, one line per change, max ~200 characters each
 the oldest line when adding one. Detail belongs in `docs/DECISIONS.md` (the *why*) and in
 the code itself.
 
-- **2026-11-25** — Plugin Check pass: 13 `translators:` comments, `unlink()`→`wp_delete_file()`, DB/hook false positives suppressed with reasons, `Tested up to: 7.1`, `*.md` kept out of the zip.
+- **2026-11-27** — Generator shows a Setup summary (provider / preset / max length, each linked) + a 3-step first-run walkthrough; `site_profile` now persists as JSON (it was never saved, so the card said "Not analysed" with a full textarea); `auto_generate_on_upload` defaults to on, capped at 5/request. D-043.
+- **2026-11-27** — General settings fixed (D-042): `max_output_tokens` now reaches Gemini/OpenAI/Anthropic (was hard-coded 100, ceilings 2000/4000); new `time_budget` setting; `batch_size` capped at 20; auto-upload now snapshots first.
+- **2026-11-27** — Vision guard (D-041): a model whose gateway says `vision:false` is refused before the request, and a reply that opens with "I cannot see…" is rejected — `flint-v1.0` was storing a fabricated "pair of sneakers" for a desk photo. `error_kind: no_vision` stops the run.
+- **2026-11-27** — Brand Rules & Presets: 4 presets (`general` default, `ecommerce`, `site_brand` generated from the install, `custom`); banned terms moved from a global constant to each preset. D-040.
+- **2026-11-27** — `beplus_free` now uses the Beplus gateway with a 9-model failover list (`QuotaState` parks a spent model per day); `stream: false` fixes SSE replies; card moved below Active Provider, key-count badge removed. D-039.
 - **2026-11-25** — API Providers: sidebar TOC, Custom card moved to 2nd, "Active" badge next to the status pill; model lists now bundled in `Providers\ModelCatalog` (no discovery, no Reload button). D-038.
 - **2026-11-25** — Generator Reload now clears and hides the run monitor (refused mid-run); toolbar "Only images missing alt text" checkbox became a "Show" select. 117 checks.
-- **2026-11-23** — Media Library column's "Generate AI Alt" button now renders only for images with no alt text. `bin/verify.php` asserts both states (111 checks).
-- **2026-11-23** — SVG/AVIF never reach the API: AVIF is rasterised, SVG reads the whole document (ARIA, metadata, ids, shapes, colours) before giving up. D-037.
 - **2026-11-23** — Generation runs a browser pool of 5 concurrent requests (`concurrency` 1–6 setting); rate limits use the HTTP status + `Retry-After` and hold the pool. D-035/D-036.
-- **2026-11-23** — Verification is text-only (D-034): agents never screenshot or read images; `bin/verify.php` asserts rendered markup instead. A 550k-token session was almost entirely embedded screenshots.
-- **2026-11-23** — Icons are dashicons again (D-030 superseded): semantic names in `includes/icons.php` map to `dashicons-*`; floating back-to-top button on the generator; submenu renamed "Alt Bulk Generator".
 
 ---
 

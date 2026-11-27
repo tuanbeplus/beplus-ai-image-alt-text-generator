@@ -74,10 +74,10 @@ class DocsTab {
 				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'Words the validator strips, and the vocabulary it keeps.', 'beplus-ai-image-alt-text-generator' ); ?></p>
 			</div>
 			<ul class="beplus-checklist">
-				<li><strong><?php esc_html_e( 'Never use:', 'beplus-ai-image-alt-text-generator' ); ?></strong> authentic, official, original vintage, licensed, genuine, counterfeit, replica, fake.</li>
-				<li><strong><?php esc_html_e( 'Add your own:', 'beplus-ai-image-alt-text-generator' ); ?></strong> extra banned words can be set on the Rules &amp; Presets tab; they are stripped for every preset.</li>
-				<li><strong><?php esc_html_e( 'Length constraint:', 'beplus-ai-image-alt-text-generator' ); ?></strong> Keep between 70 and 130 characters.</li>
-				<li><strong><?php esc_html_e( 'Screen Reader Compliance:', 'beplus-ai-image-alt-text-generator' ); ?></strong> Do not prepend "Image of" or "Photo of" — screen readers announce images automatically.</li>
+				<li><strong><?php esc_html_e( 'Per preset:', 'beplus-ai-image-alt-text-generator' ); ?></strong> <?php esc_html_e( 'each prompt preset brings its own banned list. General bans no words; E-commerce blocks the claims a shop cannot back up (authentic, official, licensed, genuine, counterfeit, replica, fake); Current Site Brand decides from what the site sells.', 'beplus-ai-image-alt-text-generator' ); ?></li>
+				<li><strong><?php esc_html_e( 'Add your own:', 'beplus-ai-image-alt-text-generator' ); ?></strong> <?php esc_html_e( 'extra banned words can be set on the Brand Rules & Presets tab; they are stripped for every preset.', 'beplus-ai-image-alt-text-generator' ); ?></li>
+				<li><strong><?php esc_html_e( 'Length constraint:', 'beplus-ai-image-alt-text-generator' ); ?></strong> <?php esc_html_e( '80–125 characters is the accessible sweet spot; the limit is a setting.', 'beplus-ai-image-alt-text-generator' ); ?></li>
+				<li><strong><?php esc_html_e( 'Screen Reader Compliance:', 'beplus-ai-image-alt-text-generator' ); ?></strong> <?php esc_html_e( 'Never prepend "Image of" or "Photo of" — screen readers announce images automatically.', 'beplus-ai-image-alt-text-generator' ); ?></li>
 			</ul>
 			</div>
 		</div>

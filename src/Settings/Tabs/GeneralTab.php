@@ -89,9 +89,22 @@ class GeneralTab {
 					<label for="batch_size"><?php esc_html_e( 'Batch Size (Images per AJAX chunk)', 'beplus-ai-image-alt-text-generator' ); ?></label>
 				</th>
 				<td>
-					<input type="number" min="1" max="50" step="1" name="<?php echo esc_attr( $opt_key ); ?>[batch_size]" id="batch_size" value="<?php echo esc_attr( $settings['batch_size'] ); ?>" class="small-text">
+					<input type="number" min="1" max="20" step="1" name="<?php echo esc_attr( $opt_key ); ?>[batch_size]" id="batch_size" value="<?php echo esc_attr( $settings['batch_size'] ); ?>" class="small-text">
 					<p class="description">
-						<?php esc_html_e( 'Number of images processed in each request. Recommended: 5–15 for optimal speed and reliability.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'How many images are queued per request. Capped at 20 because the time budget below decides how many actually finish: at 1.5–3 s per image, a 15 s request completes 5–10. A larger chunk only means the surplus waits for the next round.', 'beplus-ai-image-alt-text-generator' ); ?>
+					</p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row">
+					<label for="time_budget"><?php esc_html_e( 'Time Budget per Request', 'beplus-ai-image-alt-text-generator' ); ?></label>
+				</th>
+				<td>
+					<input type="number" min="5" max="45" step="5" name="<?php echo esc_attr( $opt_key ); ?>[time_budget]" id="time_budget" value="<?php echo esc_attr( $settings['time_budget'] ); ?>" class="small-text">
+					<span><?php esc_html_e( 'seconds (5–45)', 'beplus-ai-image-alt-text-generator' ); ?></span>
+					<p class="description">
+						<?php esc_html_e( 'How long the server may work on one request before handing the rest back. Keep it below your host’s max_execution_time. Lower it on slow hosts; raise it only if your host allows long requests.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -121,7 +134,7 @@ class GeneralTab {
 				<td>
 					<input type="number" min="0" max="5000" step="100" name="<?php echo esc_attr( $opt_key ); ?>[throttle_ms]" id="throttle_ms" value="<?php echo esc_attr( $settings['throttle_ms'] ); ?>" class="small-text">
 					<p class="description">
-						<?php esc_html_e( 'Delay between individual image calls in milliseconds. Helps prevent API rate limits (HTTP 429). Recommended: 300ms.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'Pause after each image inside a request, in milliseconds. Because it applies per image, a request handling 8 images waits 8 × this value before it finishes — keep it modest (300 ms recommended) or lower the batch size. Set 0 to disable.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -133,7 +146,7 @@ class GeneralTab {
 				<td>
 					<input type="number" min="50" max="16384" step="50" name="<?php echo esc_attr( $opt_key ); ?>[max_output_tokens]" id="max_output_tokens" value="<?php echo esc_attr( $settings['max_output_tokens'] ); ?>" class="small-text">
 					<p class="description">
-						<?php esc_html_e( 'Output budget per request, not the prompt size. Alt text needs about 60 tokens; 5000 leaves room for gateways that prepend reasoning or echo the image description. Do not raise this to make a thinking model work — pick a Flash, mini, or Haiku model on the API Providers tab instead.', 'beplus-ai-image-alt-text-generator' ); ?>
+						<?php esc_html_e( 'Output budget per request, not the prompt size. Alt text needs about 60 tokens; the rest leaves room for models that reason before answering. Applied to Gemini (capped at 2000), OpenAI, Anthropic and every OpenAI-compatible provider (capped at 4000). Beplus Vision (Free) overrides it with a fixed budget, because its credential is shared.', 'beplus-ai-image-alt-text-generator' ); ?>
 					</p>
 				</td>
 			</tr>

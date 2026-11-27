@@ -35,12 +35,19 @@
 // "Generate alt text" button injected under the Alternative Text field in the
 // Media Library modal and on the single attachment edit screen. It lives
 // outside `.beplus-alt-text-wrap`, so these rules stay unscoped.
+// The media sidebar lays every `.setting` out as `label 30%` + `value`, and the
+// textarea starts under the value column. The button has no label, so it has to
+// be indented to that same column or it hangs off to the far left, out of line
+// with the field it belongs to.
 .beplus-media-gen {
 	display: block;
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 8px;
 	margin: 8px 0 6px;
+
+	// Match `.media-sidebar .setting .name { min-width: 30%; margin-right: 4% }`.
+	margin-left: 35%;
 
 	.button {
 		display: inline-flex;
@@ -53,10 +60,59 @@
 	}
 }
 
+// The attachment edit screen renders `.beplus-media-gen` inside a `td`, where the
+// 34% indent does not apply.
+.attachment-alt-text .beplus-media-gen,
+.form-table .beplus-media-gen,
+td .beplus-media-gen {
+	margin-left: 0;
+}
+
+@media (width <= 900px) {
+	.beplus-media-gen {
+		margin-left: 0;
+	}
+}
+
+// Rules tab: the two preset-specific cards are toggled from JS.
+.beplus-alt-settings__card.is-hidden {
+	display: none;
+}
+
+.beplus-site-profile {
+	&__summary {
+		margin: 0 0 12px;
+		padding: 10px 12px;
+		border: 1px solid #e2e4e7;
+		border-left: 4px solid $beplus-primary;
+		border-radius: 6px;
+		background: #f6f7f7;
+		font-size: 13px;
+	}
+
+	textarea.code {
+		font-family: Menlo, Consolas, monospace;
+		font-size: 12px;
+		line-height: 1.5;
+	}
+}
+
+.beplus-analyser-status {
+	font-size: 12px;
+	color: $beplus-muted;
+	vertical-align: middle;
+
+	&.is-error {
+		color: #b32d2e;
+	}
+}
+
 .beplus-media-gen__status {
 	font-size: 12px;
 	line-height: 1.4;
 	color: #646970;
+	margin: 10px;
+    display: inline-block;
 
 	&.is-error {
 		color: #b32d2e;

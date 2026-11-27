@@ -240,6 +240,8 @@ class BatchProcessor {
 		}
 
 		if ( ! $gen_result['success'] ) {
+			$provider_kind = (string) ( $gen_result['error_kind'] ?? '' );
+
 			Logger::log(
 				'generate',
 				'Provider returned an error.',
@@ -251,6 +253,17 @@ class BatchProcessor {
 					'error'         => $gen_result['error'],
 				)
 			);
+
+			// A provider may classify its own failure. `quota` and `no_vision` are
+			// checked first: both arrive as ordinary errors from the transport, but each
+			// is a run-level condition that must not be treated as a slow-down.
+			if ( 'quota' === $provider_kind || 'no_vision' === $provider_kind ) {
+				$error_kind = $provider_kind;
+			} elseif ( AbstractProvider::is_rate_limited( $gen_result ) ) {
+				$error_kind = 'rate_limit';
+			} else {
+				$error_kind = $provider_kind;
+			}
 
 			return array(
 				'attachment_id' => $attachment_id,
@@ -264,7 +277,7 @@ class BatchProcessor {
 				// A rate limit is a run-level condition, not a bad image: surface
 				// it so the browser can slow down instead of counting 5 errors.
 				// `retry_after` lets the pool wait exactly as long as the API asked.
-				'error_kind'    => AbstractProvider::is_rate_limited( $gen_result ) ? 'rate_limit' : '',
+				'error_kind'    => $error_kind,
 				'retry_after'   => (int) ( $gen_result['retry_after'] ?? 0 ),
 			);
 		}

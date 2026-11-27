@@ -44,6 +44,7 @@ class ProviderRegistry extends AbstractModule {
 		$settings = beplus_ai_image_alt_text_generator_get_settings();
 
 		$default_providers = array(
+			BeplusFreeProvider::ID => new BeplusFreeProvider( $settings ),
 			GeminiProvider::ID      => new GeminiProvider( $settings ),
 			OpenAIProvider::ID      => new OpenAIProvider( $settings ),
 			AnthropicProvider::ID   => new AnthropicProvider( $settings ),

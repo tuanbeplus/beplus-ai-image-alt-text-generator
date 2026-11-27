@@ -58,6 +58,8 @@ There is no persisted run state. With the **Show** filter on **Missing alt text 
 ### 3. Single-image quick generate
 
 - Media Library column button, and the "Generate alt text" button under the alt field in the media modal / attachment edit screen, call `POST /batch/generate` with `attachment_ids=[id]`, `is_first_batch=true`, `all_target_ids=[id]`. The column button renders **only when the image has no alt text** and disappears after a successful generate, so the column cannot be used to overwrite existing text; the modal and attachment-edit buttons are always available because there the user is deliberately replacing the value.
+
+  Resolving *which* attachment that button belongs to is the fragile part: the modal has no `data-id` on the details pane, and `wp.media.frame` is only assigned by `wp.media.editor` (the "Add Media" button), so it is empty in the Media Library grid modal. `modalAttachmentId()` therefore walks every `wp.media.frames` entry and tries, in order: the frame's own `model` (the Edit Attachment frame is built with `model:` and has no selection), then `state().get('selection').first()`, then the highlighted `li.attachment.selected`. Each probe is wrapped so an unopened frame cannot throw.
 - `Admin\MediaLibraryIntegration::handle_auto_generate_on_upload()` runs the same synchronously on `add_attachment` when **Auto-Generate on Upload** is enabled.
 
 ### 4. Manual edits

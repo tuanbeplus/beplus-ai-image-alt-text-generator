@@ -40,7 +40,8 @@ class ApiProvidersTab {
 
 		// Card order. Custom sits directly after the Active Provider card so a
 		// user running their own gateway finds it without scrolling past the six
-		// first-party providers it is an alternative to.
+		// first-party providers it is an alternative to. The bundled free provider
+		// is rendered by hand above these, so it is not part of this list.
 		$providers = array(
 			'gemini'      => array(
 				'title' => __( 'Google Gemini', 'beplus-ai-image-alt-text-generator' ),
@@ -104,6 +105,14 @@ class ApiProvidersTab {
 						</a>
 					</li>
 					<li>
+						<a href="#beplus-card-beplus_free" class="beplus-providers-toc__link">
+							<?php esc_html_e( 'Beplus Vision (Free)', 'beplus-ai-image-alt-text-generator' ); ?>
+							<?php if ( 'beplus_free' === $active_id ) : ?>
+								<span class="beplus-active-badge"><?php esc_html_e( 'Active', 'beplus-ai-image-alt-text-generator' ); ?></span>
+							<?php endif; ?>
+						</a>
+					</li>
+					<li>
 						<a href="#beplus-card-custom" class="beplus-providers-toc__link">
 							<?php echo esc_html( $custom_card['title'] ); ?>
 							<?php if ( 'custom' === $active_id ) : ?>
@@ -125,7 +134,10 @@ class ApiProvidersTab {
 			</nav>
 
 			<div class="beplus-providers-cards">
-				<?php self::render_active_provider_card( $settings ); ?>
+				<?php
+				self::render_active_provider_card( $settings );
+				self::render_beplus_free_card( $settings, 'beplus_free' === $active_id );
+				?>
 
 				<?php
 				self::render_custom_card( $settings, 'custom' === $active_id );
@@ -167,6 +179,67 @@ class ApiProvidersTab {
 	}
 
 	/**
+	 * Render a password input for an API key without putting the saved secret in
+	 * the HTML.
+	 *
+	 * `type="password"` only hides the value on screen; the value attribute still
+	 * ships the key to anyone who opens the page source. The field is left empty
+	 * and a placeholder reports whether a key is stored, so saving the form without
+	 * retyping it keeps the existing value.
+	 *
+	 * @param string $opt_key  Option name.
+	 * @param string $field_id Field id, also the setting key.
+	 * @param string $current  Currently stored key (used only to pick the hint).
+	 * @return void
+	 */
+	private static function render_key_input( string $opt_key, string $field_id, string $current ): void {
+		$has_key = '' !== trim( $current );
+		?>
+		<input type="password"
+			name="<?php echo esc_attr( $opt_key ); ?>[<?php echo esc_attr( $field_id ); ?>]"
+			id="<?php echo esc_attr( $field_id ); ?>"
+			value=""
+			class="regular-text"
+			autocomplete="new-password"
+			placeholder="<?php echo $has_key ? esc_attr__( '•••••••• key saved', 'beplus-ai-image-alt-text-generator' ) : esc_attr__( 'Paste the key here', 'beplus-ai-image-alt-text-generator' ); ?>">
+		<?php if ( $has_key ) : ?>
+			<p class="description"><?php esc_html_e( 'A key is already saved. Leave this field empty to keep it.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Card: the bundled free provider.
+	 *
+	 * Deliberately has no key field, no model picker and no "Test connection"
+	 * button: there is nothing for the user to configure, and nothing that names the
+	 * upstream vendor (D-039).
+	 *
+	 * @param array<string, mixed> $settings  Settings.
+	 * @param bool                 $is_active Whether this provider is active.
+	 * @return void
+	 */
+	private static function render_beplus_free_card( array $settings, bool $is_active ): void {
+		?>
+		<div class="beplus-alt-settings__card" id="beplus-card-beplus_free">
+			<div class="beplus-alt-settings__card-header">
+				<div class="beplus-alt-settings__card-heading">
+					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Beplus Vision (Free)', 'beplus-ai-image-alt-text-generator' ); ?></h2>
+					<span class="beplus-provider-badges">
+						<span class="beplus-provider-pill is-ready"><?php esc_html_e( 'Included', 'beplus-ai-image-alt-text-generator' ); ?></span>
+						<?php if ( $is_active ) : ?>
+							<span class="beplus-active-badge"><?php esc_html_e( 'Active', 'beplus-ai-image-alt-text-generator' ); ?></span>
+						<?php endif; ?>
+					</span>
+				</div>
+				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'Included with the plugin — no account or API key required. A daily allowance is shared by this site; when it runs out it resets automatically.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+			</div>
+			<p class="description"><?php esc_html_e( 'This provider is managed by the plugin. It has no settings to change: pick another provider below only if you want to use your own account.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Card 1: which provider is active.
 	 *
 	 * @param array<string, mixed> $settings Settings.
@@ -178,6 +251,7 @@ class ApiProvidersTab {
 		// Custom is listed first in the dropdown for the same reason its card is
 		// second on the page: it is the alternative to every first-party entry.
 		$options = array(
+			'beplus_free' => __( 'Beplus Vision (Free — no key needed)', 'beplus-ai-image-alt-text-generator' ),
 			'gemini'      => __( 'Google Gemini (Recommended - Ultra Fast)', 'beplus-ai-image-alt-text-generator' ),
 			'openai'      => __( 'OpenAI (GPT-4o / GPT-4o-mini)', 'beplus-ai-image-alt-text-generator' ),
 			'anthropic'   => __( 'Anthropic Claude (3.5 Sonnet / Haiku)', 'beplus-ai-image-alt-text-generator' ),
@@ -257,7 +331,7 @@ class ApiProvidersTab {
 						<label for="custom_api_key"><?php esc_html_e( 'API Key', 'beplus-ai-image-alt-text-generator' ); ?></label>
 					</th>
 					<td>
-						<input type="password" name="<?php echo esc_attr( $opt_key ); ?>[custom_api_key]" id="custom_api_key" value="<?php echo esc_attr( $settings['custom_api_key'] ); ?>" class="regular-text" autocomplete="off">
+						<?php self::render_key_input( $opt_key, 'custom_api_key', (string) $settings['custom_api_key'] ); ?>
 						<button type="button" class="button beplus-test-btn" data-provider="custom"><?php esc_html_e( 'Test Custom Provider', 'beplus-ai-image-alt-text-generator' ); ?></button>
 						<span class="beplus-test-status" id="custom-status"></span>
 						<p class="description"><?php esc_html_e( 'Sent as an Authorization: Bearer header. Leave empty only if the endpoint does not require a key.', 'beplus-ai-image-alt-text-generator' ); ?></p>
@@ -293,7 +367,7 @@ class ApiProvidersTab {
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Google Gemini', 'beplus-ai-image-alt-text-generator' ); ?></h2>
 					<?php self::render_status_badges( '' !== trim( (string) $settings['gemini_api_key'] ), $is_active ); ?>
 				</div>
-				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'A shared free key and a Flash-Lite model are prefilled. Replace the key with your own if you need a private quota.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+				<p class="beplus-alt-settings__card-desc"><?php esc_html_e( 'Your own Google AI Studio key. Leave this provider alone if you are using Beplus Vision (Free) above.', 'beplus-ai-image-alt-text-generator' ); ?></p>
 			</div>
 			<table class="form-table" role="presentation">
 				<tr>
@@ -301,7 +375,7 @@ class ApiProvidersTab {
 						<label for="gemini_api_key"><?php esc_html_e( 'Gemini API Key', 'beplus-ai-image-alt-text-generator' ); ?></label>
 					</th>
 					<td>
-						<input type="password" name="<?php echo esc_attr( $opt_key ); ?>[gemini_api_key]" id="gemini_api_key" value="<?php echo esc_attr( $settings['gemini_api_key'] ); ?>" class="regular-text" autocomplete="off">
+						<?php self::render_key_input( $opt_key, 'gemini_api_key', (string) $settings['gemini_api_key'] ); ?>
 						<button type="button" class="button beplus-test-btn" data-provider="gemini"><?php esc_html_e( 'Test Gemini Connection', 'beplus-ai-image-alt-text-generator' ); ?></button>
 						<span class="beplus-test-status" id="gemini-status"></span>
 						<p class="description">
@@ -345,7 +419,7 @@ class ApiProvidersTab {
 						<label for="openai_api_key"><?php esc_html_e( 'OpenAI API Key', 'beplus-ai-image-alt-text-generator' ); ?></label>
 					</th>
 					<td>
-						<input type="password" name="<?php echo esc_attr( $opt_key ); ?>[openai_api_key]" id="openai_api_key" value="<?php echo esc_attr( $settings['openai_api_key'] ); ?>" class="regular-text" autocomplete="off">
+						<?php self::render_key_input( $opt_key, 'openai_api_key', (string) $settings['openai_api_key'] ); ?>
 						<button type="button" class="button beplus-test-btn" data-provider="openai"><?php esc_html_e( 'Test OpenAI Connection', 'beplus-ai-image-alt-text-generator' ); ?></button>
 						<span class="beplus-test-status" id="openai-status"></span>
 						<p class="description">
@@ -389,7 +463,7 @@ class ApiProvidersTab {
 						<label for="anthropic_api_key"><?php esc_html_e( 'Anthropic API Key', 'beplus-ai-image-alt-text-generator' ); ?></label>
 					</th>
 					<td>
-						<input type="password" name="<?php echo esc_attr( $opt_key ); ?>[anthropic_api_key]" id="anthropic_api_key" value="<?php echo esc_attr( $settings['anthropic_api_key'] ); ?>" class="regular-text" autocomplete="off">
+						<?php self::render_key_input( $opt_key, 'anthropic_api_key', (string) $settings['anthropic_api_key'] ); ?>
 						<button type="button" class="button beplus-test-btn" data-provider="anthropic"><?php esc_html_e( 'Test Anthropic Connection', 'beplus-ai-image-alt-text-generator' ); ?></button>
 						<span class="beplus-test-status" id="anthropic-status"></span>
 						<p class="description">
@@ -438,7 +512,7 @@ class ApiProvidersTab {
 						<label for="commandcode_api_key"><?php esc_html_e( 'Command Code API Key', 'beplus-ai-image-alt-text-generator' ); ?></label>
 					</th>
 					<td>
-						<input type="password" name="<?php echo esc_attr( $opt_key ); ?>[commandcode_api_key]" id="commandcode_api_key" value="<?php echo esc_attr( $settings['commandcode_api_key'] ); ?>" class="regular-text" autocomplete="off">
+						<?php self::render_key_input( $opt_key, 'commandcode_api_key', (string) $settings['commandcode_api_key'] ); ?>
 						<button type="button" class="button beplus-test-btn" data-provider="commandcode"><?php esc_html_e( 'Test Command Code', 'beplus-ai-image-alt-text-generator' ); ?></button>
 						<span class="beplus-test-status" id="commandcode-status"></span>
 						<p class="description">
@@ -608,7 +682,7 @@ class ApiProvidersTab {
 						<label for="<?php echo esc_attr( $id ); ?>_api_key"><?php esc_html_e( 'API Key', 'beplus-ai-image-alt-text-generator' ); ?></label>
 					</th>
 					<td>
-						<input type="password" name="<?php echo esc_attr( $opt_key ); ?>[<?php echo esc_attr( $id ); ?>_api_key]" id="<?php echo esc_attr( $id ); ?>_api_key" value="<?php echo esc_attr( (string) ( $settings[ $id . '_api_key' ] ?? '' ) ); ?>" class="regular-text" autocomplete="off">
+						<?php self::render_key_input( $opt_key, $id . '_api_key', (string) ( $settings[ $id . '_api_key' ] ?? '' ) ); ?>
 						<button type="button" class="button beplus-test-btn" data-provider="<?php echo esc_attr( $id ); ?>"><?php esc_html_e( 'Test connection', 'beplus-ai-image-alt-text-generator' ); ?></button>
 						<span class="beplus-test-status" id="<?php echo esc_attr( $id ); ?>-status"></span>
 					</td>

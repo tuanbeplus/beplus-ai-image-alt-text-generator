@@ -195,6 +195,23 @@ abstract class AbstractProvider implements ProviderInterface {
 
 
 	/**
+	 * Output budget for one generation request.
+	 *
+	 * Reads the `max_output_tokens` setting. A description needs about 60 tokens;
+	 * the extra room exists for models that reason before answering, which otherwise
+	 * spend the whole budget on hidden tokens and return nothing. Subclasses that
+	 * must not be spendable by the user (a bundled credential) override this to pin
+	 * a value.
+	 *
+	 * @return int
+	 */
+	protected function max_output_tokens(): int {
+		$configured = (int) ( $this->settings['max_output_tokens'] ?? 5000 );
+
+		return min( 4000, max( 100, $configured ) );
+	}
+
+	/**
 	 * Clean raw AI generated alt text.
 	 *
 	 * Removes quotes, markdown markup, backticks, and extra spaces.

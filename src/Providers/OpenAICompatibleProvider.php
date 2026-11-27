@@ -15,6 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Base class for every provider that speaks the OpenAI Chat Completions schema.
+ *
+ * Guards every image request: a model the gateway marks text-only, and a model that
+ * answers with a refusal instead of a description, are both rejected rather than
+ * stored as alt text (D-041).
+ */
 abstract class OpenAICompatibleProvider extends AbstractProvider {
 
 	/**
@@ -172,7 +179,35 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 	}
 
 	/**
+	 * Output budget for one request.
+	 *
+	 * A subclass may pin this so a bundled credential cannot be spent on a long
+	 * completion. The default keeps the historical `max_output_tokens` setting.
+	 *
+	 * @return int
+	 */
+	protected function max_output_tokens(): int {
+		return parent::max_output_tokens();
+	}
+
+	/**
+	 * Whether a truncated reply may be retried with a larger budget.
+	 *
+	 * Reasoning models need it. A provider with a pinned budget does not, and must
+	 * not grow past its ceiling, otherwise the pin means nothing.
+	 *
+	 * @return bool
+	 */
+	protected function allows_budget_growth(): bool {
+		return true;
+	}
+
+	/**
 	 * {@inheritDoc}
+	 *
+	 * @param array<string, mixed> $image_data Image payload.
+	 * @param array<string, mixed> $context    Context data.
+	 * @param array<string, mixed> $options    Runtime options.
 	 */
 	public function generate_alt_text( array $image_data, array $context, array $options = array() ): array {
 		if ( ! $this->is_configured() ) {
@@ -214,6 +249,30 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 			);
 		}
 
+		// Refuse before spending a request when the gateway states the model cannot
+		// read images. A model that cannot see the picture still answers, so the
+		// alternative is storing a confident guess as alt text (D-041).
+		$vision = ProviderCapabilities::supports_vision( $this->get_base_url(), $this->get_api_key(), (string) $model );
+
+		if ( false === $vision ) {
+			Logger::log(
+				'provider',
+				'Model cannot read images.',
+				array(
+					'provider' => $this->get_id(),
+					'model'    => $model,
+				)
+			);
+
+			return array(
+				'success'    => false,
+				'alt_text'   => '',
+				/* translators: %s: model identifier */
+				'error'      => sprintf( __( 'The selected model (%s) cannot read images. Choose a vision model in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' ), (string) $model ),
+				'error_kind' => 'no_vision',
+			);
+		}
+
 		$messages = array();
 		if ( '' !== $system ) {
 			$messages[] = array(
@@ -244,13 +303,16 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 			'messages'    => $messages,
 			'max_tokens'  => 100,
 			'temperature' => 0.2,
+			// Some gateways stream by default even when `stream` is absent, which
+			// turns the reply into SSE and breaks JSON decoding. Ask explicitly.
+			'stream'      => false,
 		);
 
 		// Reasoning models (DeepSeek-R1 style, many gateway models) spend part of
 		// the budget on `reasoning_content`. Start at the configured budget and
 		// retry with a larger one when the response was truncated before content.
-		$max_tokens = max( 100, (int) ( $this->settings['max_output_tokens'] ?? 5000 ) );
-		$ceiling    = max( $max_tokens, 16384 );
+		$max_tokens = max( 100, $this->max_output_tokens() );
+		$ceiling    = $this->allows_budget_growth() ? max( $max_tokens, 16384 ) : $max_tokens;
 		$response   = null;
 		$raw        = '';
 
@@ -326,6 +388,29 @@ abstract class OpenAICompatibleProvider extends AbstractProvider {
 				'success'  => false,
 				'alt_text' => '',
 				'error'    => __( 'The provider returned an empty response. The model may be using its whole token budget on reasoning — increase “Max Output Tokens” in Settings → General.', 'beplus-ai-image-alt-text-generator' ),
+			);
+		}
+
+		// Second defence: the gateway may claim vision support and the model may still
+		// answer that it cannot see the picture. That sentence is not a description,
+		// so it must never be stored as alt text.
+		if ( ProviderCapabilities::looks_like_refusal( $cleaned ) ) {
+			Logger::log(
+				'provider',
+				'Model refused to look at the image.',
+				array(
+					'provider' => $this->get_id(),
+					'model'    => $model,
+					'reply'    => substr( $cleaned, 0, 300 ),
+				)
+			);
+
+			return array(
+				'success'    => false,
+				'alt_text'   => '',
+				/* translators: %s: model identifier */
+				'error'      => sprintf( __( 'The selected model (%s) did not read the image, so no alt text was saved. Choose a vision model in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' ), (string) $model ),
+				'error_kind' => 'no_vision',
 			);
 		}
 

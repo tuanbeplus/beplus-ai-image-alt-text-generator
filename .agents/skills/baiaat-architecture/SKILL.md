@@ -11,7 +11,7 @@ description: Where code lives in Beplus AI Image Alt Text Generator and how a re
 | --- | --- | --- |
 | Bootstrap | `beplus-ai-image-alt-text-generator.php` | constants, autoloader, activation, hooks |
 | Core | `src/Core/` | `Plugin`, `Container`, `AbstractModule`, `HookManager`, `AssetLoader` |
-| Providers | `src/Providers/` | `ProviderInterface`, `AbstractProvider`, `ProviderRegistry`, `ModelCatalog` (bundled model lists), Gemini/OpenAI/Anthropic |
+| AI providers | `src/Providers/` | `ProviderInterface`, `AbstractProvider`, `ProviderRegistry`, `ModelCatalog` (bundled model lists), `BeplusFreeProvider` + `QuotaState` (bundled free tier, D-039), Gemini/OpenAI/Anthropic |
 | Engine | `src/Engine/` | `ImageEncoder`, `ContextEnricher` (`enrich()` + `bulk_hints()`), `PromptBuilder`, `RuleValidator`, `MediaQuery` (paged browsing) |
 | Batch | `src/Batch/` | `BatchProcessor` (per image), `RateLimiter` (throttle/backoff) |
 | Storage | `src/Storage/` | `MetaWriter` (`_wp_attachment_image_alt`), `BackupManager` (JSON snapshots) |

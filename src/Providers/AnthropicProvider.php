@@ -154,7 +154,7 @@ class AnthropicProvider extends AbstractProvider {
 					'content' => $content,
 				),
 			),
-			'max_tokens' => 100,
+			'max_tokens' => $this->max_output_tokens(),
 		);
 
 		if ( ! empty( $system_prompt ) ) {

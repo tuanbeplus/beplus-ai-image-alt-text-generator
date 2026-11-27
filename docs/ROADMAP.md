@@ -11,8 +11,9 @@ Shipped and functional on the local site:
 - Multi-provider Vision AI: Google Gemini, OpenAI, Anthropic.
 - Dynamic model discovery (API key → WordPress Native Connectors → static fallback).
 - Context enrichment for WooCommerce products, product categories, pages and media.
-- Prompt presets (Vintage Football Shop, general e-commerce, custom) plus brand-rule
-  validation (prohibited terms, approved vocabulary, length limits).
+- Prompt presets: General SEO & Accessibility (default), E-commerce Product
+  Photography, Current Site Brand (generated from the install) and Custom, plus
+  per-preset prohibited-term validation and length limits (D-040).
 - Paginated media browser: search (title / file name / product name), only-missing
   filter, sort by name or date, 25–500 images per page, page cost independent of library
   size, progress + ETA, stop.
@@ -22,10 +23,9 @@ Shipped and functional on the local site:
 
 ## Next candidates (rough priority order)
 
-1. **Verified end-to-end run on the real catalog.** Run a 20–50 image batch against
-   the live Vintage Football Shop data, confirm `_wp_attachment_image_alt` integrity
-   and that product/category templates render the new `alt` attributes. This is the
-   Phase 4 acceptance test and currently only smoke-tested on local sample data.
+1. **Verified end-to-end run on a large real catalog.** Run a 20–50 image batch
+   against a live site, confirm `_wp_attachment_image_alt` integrity and that
+   product/category templates render the new `alt` attributes.
 2. **Throughput for very large runs.** Paging is solved; a 13k-image `Generate All` still
    takes hours because each request is time-boxed to 15 s (D-027). Candidates: parallel
    chunk requests, or an opt-in server-side runner.

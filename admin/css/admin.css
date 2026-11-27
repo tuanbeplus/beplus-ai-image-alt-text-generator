@@ -153,6 +153,9 @@
   font-weight: 600;
   letter-spacing: 0.05em;
 }
+.beplus-alt-text-wrap .beplus-alt-header .notice {
+  display: none !important;
+}
 .beplus-alt-text-wrap .beplus-alt-card {
   padding: 24px 28px;
   margin-bottom: 24px;
@@ -218,7 +221,7 @@
 }
 .beplus-alt-text-wrap .beplus-filter-bar .beplus-input {
   width: 100%;
-  min-height: 40px;
+  min-height: 40px !important;
   margin: 0;
 }
 .beplus-alt-text-wrap .beplus-filter-bar .beplus-filter-field {
@@ -248,6 +251,187 @@
   .beplus-alt-text-wrap .beplus-filter-bar .beplus-filter-field--action {
     justify-content: flex-start;
   }
+}
+.beplus-alt-text-wrap .beplus-setup-summary {
+  margin-bottom: 18px;
+  padding: 16px 20px;
+  border: 1px solid #e2e4e7;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.beplus-alt-text-wrap .beplus-setup-summary__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.beplus-alt-text-wrap .beplus-setup-summary__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.beplus-alt-text-wrap .beplus-setup-summary__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 2px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.beplus-alt-text-wrap .beplus-setup-summary__list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13px;
+}
+.beplus-alt-text-wrap .beplus-setup-summary__list li:last-child {
+  border-bottom: 0;
+}
+.beplus-alt-text-wrap .beplus-setup-summary__label {
+  flex: 0 0 auto;
+  color: #64748b;
+}
+.beplus-alt-text-wrap .beplus-setup-summary__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  color: #1e293b;
+}
+.beplus-alt-text-wrap .beplus-setup-summary__edit {
+  flex: 0 0 auto;
+  font-size: 12px;
+  text-decoration: none;
+}
+.beplus-alt-text-wrap .beplus-quick-setup {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100001;
+  width: min(420px, 100vw - 48px);
+}
+@media (width <= 700px) {
+  .beplus-alt-text-wrap .beplus-quick-setup {
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+  }
+}
+.beplus-alt-text-wrap .beplus-quick-setup__panel {
+  padding: 18px 20px;
+  border: 1px solid #e2e4e7;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 18px 48px -12px rgba(15, 23, 42, 0.35);
+}
+.beplus-alt-text-wrap .beplus-quick-setup__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #64748b;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__close:hover, .beplus-alt-text-wrap .beplus-quick-setup__close:focus {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__progress-text {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__bar .beplus-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #007cba, #10b981);
+  transition: width 0.35s ease;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__steps {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: beplus-step;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__step {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #f1f5f9;
+  font-size: 13px;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__step p {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__step a {
+  font-size: 12px;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__step.is-done .beplus-quick-setup__marker {
+  background: #10b981;
+  border-color: #10b981;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__step.is-done .beplus-quick-setup__marker::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #fff;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__step.is-done strong {
+  color: #64748b;
+  text-decoration: line-through;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__marker {
+  position: relative;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 2px solid #c3c4c7;
+  border-radius: 50%;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.beplus-alt-text-wrap .beplus-quick-setup__actions .button-link {
+  text-decoration: underline;
 }
 .beplus-alt-text-wrap .beplus-table-responsive {
   overflow-x: auto;
@@ -1176,7 +1360,7 @@
 
 .beplus-providers-layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 230px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -1422,6 +1606,7 @@ body.beplus-modal-open {
   flex-wrap: wrap;
   gap: 8px;
   margin: 8px 0 6px;
+  margin-left: 35%;
 }
 .beplus-media-gen .button {
   display: inline-flex;
@@ -1432,10 +1617,51 @@ body.beplus-modal-open {
   --beplus-icon-size: 16px;
 }
 
+.attachment-alt-text .beplus-media-gen,
+.form-table .beplus-media-gen,
+td .beplus-media-gen {
+  margin-left: 0;
+}
+
+@media (width <= 900px) {
+  .beplus-media-gen {
+    margin-left: 0;
+  }
+}
+.beplus-alt-settings__card.is-hidden {
+  display: none;
+}
+
+.beplus-site-profile__summary {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #e2e4e7;
+  border-left: 4px solid #007cba;
+  border-radius: 6px;
+  background: #f6f7f7;
+  font-size: 13px;
+}
+.beplus-site-profile textarea.code {
+  font-family: Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.beplus-analyser-status {
+  font-size: 12px;
+  color: #64748b;
+  vertical-align: middle;
+}
+.beplus-analyser-status.is-error {
+  color: #b32d2e;
+}
+
 .beplus-media-gen__status {
   font-size: 12px;
   line-height: 1.4;
   color: #646970;
+  margin: 10px;
+  display: inline-block;
 }
 .beplus-media-gen__status.is-error {
   color: #b32d2e;

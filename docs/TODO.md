@@ -32,9 +32,8 @@ reproduced (bootstrap script / REST call / DB query), not from reading code alon
 - [ ] Add automated coverage: PHPUnit for `RuleValidator`, `PromptBuilder`,
       `MediaQuery` (paging/filters/cursor), `SettingsRegistry::sanitize_settings`; a REST
       smoke test for `media/query → generate (mocked provider)`.
-- [ ] Optional: let the user set the request time budget. It is fixed at 15 s in
-      `bulk-generator.js` (server cap 45 s); slow hosts may want a number they can lower.
-      The parallel pool (D-035) is configurable instead, which is the more useful knob.
+- [x] The request time budget is a setting (`time_budget`, 5–45 s, default 15) and
+      `batch_size` is clamped to 20 (D-042).
 - [ ] Bulk "Generate All" over a filtered set of 5 000+ images still takes hours (browser
       time-boxing, D-027). Concurrent requests (D-035) help request latency; the
       remaining cost is provider throughput.

@@ -93,6 +93,7 @@ class AssetLoader extends AbstractModule {
 				'batch_size'      => (int) ( $settings['batch_size'] ?? 10 ),
 				'concurrency'     => (int) ( $settings['concurrency'] ?? 5 ),
 				'throttle_ms'     => (int) ( $settings['throttle_ms'] ?? 300 ),
+				'time_budget'     => (int) ( $settings['time_budget'] ?? 15 ),
 				'images_per_page' => (int) ( $settings['images_per_page'] ?? 50 ),
 				'orderby'         => (string) ( $settings['orderby'] ?? 'date' ),
 				'order'           => (string) ( $settings['order'] ?? 'desc' ),
@@ -168,6 +169,12 @@ class AssetLoader extends AbstractModule {
 				'goToPage' => __( 'Go to', 'beplus-ai-image-alt-text-generator' ),
 				'resumeHint' => __( 'With the "Show" filter set to "All images", a reload restarts the whole list instead of continuing where it stopped.', 'beplus-ai-image-alt-text-generator' ),
 				'rateLimited' => __( 'Provider rate limit — slowing down', 'beplus-ai-image-alt-text-generator' ),
+				/* translators: %s: local time the daily free allowance resets. */
+				'quotaExhausted' => __( 'The daily free limit was reached. It resets at %s.', 'beplus-ai-image-alt-text-generator' ),
+				'analysingSite' => __( 'Reading this site…', 'beplus-ai-image-alt-text-generator' ),
+				'siteAnalysed' => __( 'Analysed', 'beplus-ai-image-alt-text-generator' ),
+				'siteAnalysedHint' => __( 'Review the prompt below, then save.', 'beplus-ai-image-alt-text-generator' ),
+				'modelNoVision' => __( 'The selected model cannot read images. Choose a vision model in Settings → API Providers.', 'beplus-ai-image-alt-text-generator' ),
 			),
 		);
 

@@ -159,7 +159,7 @@ class OpenAIProvider extends AbstractProvider {
 		$body = array(
 			'model'       => $model,
 			'messages'    => $messages,
-			'max_tokens'  => 100,
+			'max_tokens'  => $this->max_output_tokens(),
 			'temperature' => 0.2,
 		);
 

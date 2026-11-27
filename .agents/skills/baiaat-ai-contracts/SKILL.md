@@ -59,21 +59,40 @@ generate_alt_text( array $image_data, array $context, array $options = array() )
 
 ## Presets and prohibited terms
 
-Presets are `ecommerce` (default) and `custom`. There is **no** `vintage` preset any more;
+Four presets ship (D-040): `general` (default), `ecommerce`, `site_brand`, `custom`.
+There is **no** `vintage` preset any more;
 `SettingsRegistry::sanitize_settings()` rejects it and `Plugin::migrate_legacy_settings()`
 rewrites a stored value to `ecommerce`.
 
-Prohibited terms (auto-sanitised and flagged, enforced for every preset):
-`authentic`, `official`, `original vintage`, `licensed`, `genuine`, `counterfeit`,
-`replica`, `fake`, plus anything the user adds in `custom_prohibited_words`.
+**Prohibited terms belong to the preset, not to a constant** (D-040):
+`general` bans nothing, `ecommerce` bans the authenticity claims a shop cannot back up,
+`site_brand` derives its list from the analysed profile, `custom` uses only what the user
+adds. Never reintroduce a global list, and never **replace** a banned word — removal plus
+tidying is the only site-neutral behaviour (`retro kit` existed for one client's shop).
+`is_fragment()` treats a result under two words as empty so the caller errors instead of
+saving a fragment.
 
-Length: 70–130 characters optimal; hard cap from the `max_length` setting (default 130,
-clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`) are removed.
+The banned list is per preset; `custom_prohibited_words` is added on top for every preset.
+
+Length: 80–125 characters optimal; hard cap from the `max_length` setting (default 125,
+clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`, `Graphic of`)
+are removed.
+
+`Engine\SiteProfile` reads **titles and taxonomy names only** — never `post_content` or
+builder data. It is cached for an hour, costs no API call, and is deterministic, so a user
+can review and edit the prompt before saving. `POST /site/analyze` previews without
+writing; `POST /site/apply` is the explicit save.
 
 `Engine\RuleValidator::validate()` must run for **every** provider. Do not bypass it.
 
 ## Model selection
 
+- **Bundled free provider (`beplus_free`) is the default and must stay brand-neutral** (D-039). Only the provider class may mention the gateway; the card, model label, toasts and table errors must not. `scrub_error()` exists for that: never forward a raw upstream message from this provider.
+- It walks a **fixed failover list** (`BeplusFreeProvider::models()`), returning the first model that answers. A model reporting a quota error is parked by `Providers\QuotaState` (option `beplus_free_quota`) until midnight `America/Los_Angeles`; a model that fails one image is retried on the next. Do not collapse the list back to a single model — the upstream limit is per model.
+- Its model list, output budget (300), base URL and the `allows_budget_growth() = false` guard are **pinned in code**, not read from settings. Do not "helpfully" make them editable: that is what stops a shared credential being spent on an expensive model or a 16k completion.
+- `error_kind: 'quota'` is a **run-level** condition: `BatchController` refuses the chunk up front (before image encoding) and never counts it towards the five-failure guard.
+- Every `OpenAICompatibleProvider` request sends `stream: false`. The Beplus gateway streams by default, which returns SSE and breaks JSON decoding when the flag is absent.
+- **A model that cannot see the image must never produce alt text** (D-041). Two guards run for every OpenAI-compatible request: `ProviderCapabilities::supports_vision()` refuses up front when the gateway says `capabilities.vision: false` (unknown must stay `null`, never false), and `looks_like_refusal()` rejects an answer that opens with "I cannot see…" / "Please provide the image…" or talks about itself. Both report `error_kind: 'no_vision'`, which `BatchController` treats as run-level (stop, don't count towards the five-failure guard). Never trust a 200 with text: a blind model fabricates from the prompt context.
 - Stored value is a free-text model id (setting `<provider>_model`).
 - `AbstractProvider::get_model()` returns the stored string when non-empty; never
   reject it because it is missing from `get_models()`.
@@ -95,8 +114,13 @@ clamped 50–250). Redundant prefixes (`Image of`, `Photo of`, `Picture showing`
 - The API also accepts ids with a `models/` prefix; strip it before building URLs.
 - `ProviderRegistry::get_active_provider()` returns the **saved** provider only. Never
   add a "first configured provider" fallback: a missing key must surface as an error
-  (and as the "Missing API Key" pill / tab warning), not as a quiet downgrade to the
-  bundled Gemini key (D-028).
+  (and as the "Missing API Key" pill / tab warning), not as a quiet downgrade to
+  another provider (D-028).
+- **The only credential the plugin ships is `beplus_free_api_key`** (D-039). No
+  first-party key belongs in `get_defaults()` — it is readable by anyone who
+  downloads the plugin and cannot be revoked (D-022, superseded). `gemini_api_key`
+  defaults to `''`, and `includes/common.php` must not substitute a shipped value;
+  `bin/verify.php` asserts both.
 - The Providers tab is a two-column layout: `.beplus-providers-toc` (sticky sidebar,
   one link per card) and `.beplus-providers-cards`. Card order and TOC order must
   stay identical, `Custom Provider` is always card 2, and the active provider carries

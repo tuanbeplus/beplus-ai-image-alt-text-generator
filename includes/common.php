@@ -44,11 +44,11 @@ function beplus_ai_image_alt_text_generator_get_settings(): array {
 
 	$settings = array_merge( $defaults, $saved );
 
-	// Empty saved values must not hide the bundled free Gemini key or model.
-	if ( '' === trim( (string) ( $settings['gemini_api_key'] ?? '' ) ) ) {
-		$settings['gemini_api_key'] = $defaults['gemini_api_key'];
-	}
-	if ( '' === trim( (string) ( $settings['gemini_model'] ?? '' ) ) || 'gemini-flash-latest' === $settings['gemini_model'] ) {
+	// Gemini ships without a key: the free bundled provider covers a fresh install
+	// (D-039), so an empty Gemini key is a real "not configured" state and must not
+	// be papered over. Only the model gets a convenience default, because a saved
+	// legacy id would otherwise leave the dropdown pointing at a retired model.
+	if ( '' === trim( (string) ( $settings['gemini_model'] ?? '' ) ) ) {
 		$settings['gemini_model'] = $defaults['gemini_model'];
 	}
 

@@ -18,6 +18,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Generation endpoints: time-boxed chunks, snapshot on the first one, and the
+ * run-level conditions (`quota`, `no_vision`) that stop a doomed run early.
+ */
 class BatchController extends \WP_REST_Controller {
 
 	/**
@@ -167,15 +171,40 @@ class BatchController extends \WP_REST_Controller {
 			BackupManager::create_snapshot( $snapshot_ids, 'Alt text generation snapshot' );
 		}
 
+		// A bundled free provider whose models are all parked cannot serve a single
+		// image, and each attempt still pays for image encoding. Refuse the chunk
+		// before touching the first attachment.
+		if ( $provider instanceof \BeplusAiImageAltTextGenerator\Providers\BeplusFreeProvider ) {
+			$beplus_available = $provider->available_models();
+
+			if ( empty( $beplus_available ) ) {
+				return rest_ensure_response(
+					array(
+						'success'    => true,
+						'results'    => array(),
+						'remaining'  => $attachment_ids,
+						'stopped'    => true,
+						'error_kind' => 'quota',
+						/* translators: %s: date and time the daily allowance resets. */
+						'error'      => sprintf( __( 'The daily free limit was reached. It resets at %s.', 'beplus-ai-image-alt-text-generator' ), \BeplusAiImageAltTextGenerator\Providers\QuotaState::reset_label() ),
+					)
+				);
+			}
+		}
+
 		$settings    = beplus_ai_image_alt_text_generator_get_settings();
 		$throttle_ms = (int) ( $settings['throttle_ms'] ?? 300 );
 
 		// Keep each request inside typical max_execution_time values. When the
 		// budget is spent the untouched IDs go back to the browser unchanged;
 		// at least one image is always processed so the queue cannot stall.
-		$budget     = (float) $request->get_param( 'time_budget' );
-		$budget     = $budget > 0 ? min( 45.0, $budget ) : 15.0;
-		$started_at = microtime( true );
+		// Fall back to the saved setting, not a hard-coded 15: a slow host may need a
+		// budget the browser does not send, and the setting is the one place to change
+		// it (D-042).
+		$default_budget = (float) ( beplus_ai_image_alt_text_generator_get_setting( 'time_budget', 15 ) );
+		$budget         = (float) $request->get_param( 'time_budget' );
+		$budget         = $budget > 0 ? min( 45.0, $budget ) : min( 45.0, max( 5.0, $default_budget ) );
+		$started_at     = microtime( true );
 
 		$results   = array();
 		$remaining = array();
@@ -202,9 +231,47 @@ class BatchController extends \WP_REST_Controller {
 				$cooldown = max( $cooldown, max( 5, (int) ( $item['retry_after'] ?? 0 ) ) );
 			}
 
+			// An exhausted daily allowance will fail every remaining image exactly
+			// the same way, and each attempt still pays for image encoding. Stop the
+			// whole run immediately and hand the rest back untouched.
+			if ( 'quota' === $kind ) {
+				return rest_ensure_response(
+					array(
+						'success'    => true,
+						'results'    => $results,
+						'remaining'  => array_slice( $attachment_ids, count( $results ) ),
+						'stopped'    => true,
+						'error_kind' => 'quota',
+						'error'      => (string) ( $item['error'] ?? '' ),
+					)
+				);
+			}
+
+			// A model that cannot read images is a configuration mistake, not a bad
+			// image: every remaining picture would produce the same guess. Stop so the
+			// user fixes the model instead of paying for a table full of fabrications.
+			if ( 'no_vision' === $kind ) {
+				return rest_ensure_response(
+					array(
+						'success'    => true,
+						'results'    => $results,
+						'remaining'  => array_slice( $attachment_ids, count( $results ) ),
+						'stopped'    => true,
+						'error_kind' => 'no_vision',
+						'error'      => (string) ( $item['error'] ?? '' ),
+					)
+				);
+			}
+
 			// Neither is a file format the provider cannot read: skipping one SVG
-			// says nothing about the next 200 JPEGs.
-			$counts_as_failure = ( 'rate_limit' !== $kind && 'unsupported' !== $kind );
+			// says nothing about the next 200 JPEGs. An exhausted daily free
+			// allowance is the same kind of run-level condition, not a bad image.
+			$counts_as_failure = (
+				'rate_limit' !== $kind
+				&& 'unsupported' !== $kind
+				&& 'quota' !== $kind
+				&& 'no_vision' !== $kind
+			);
 
 			if ( 'success' === ( $item['status'] ?? '' ) ) {
 				$consecutive_errors = 0;
