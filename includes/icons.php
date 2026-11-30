@@ -40,7 +40,8 @@ function beplus_ai_image_alt_text_generator_icon_map(): array {
 		'archive'  => 'dashicons-backup',
 		'alert'    => 'dashicons-warning',
 		'book'     => 'dashicons-book',
-		'image'    => 'dashicons-format-image',
+		'image'      => 'dashicons-format-image',
+		'lightbulb'  => 'dashicons-lightbulb',
 	);
 
 	return $map;

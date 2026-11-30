@@ -180,80 +180,111 @@
 	}
 }
 
-// Providers tab: sticky table of contents on the left, cards on the right.
-.beplus-providers-layout {
-	display: grid;
-	grid-template-columns: 230px minmax(0, 1fr);
-	gap: 20px;
-	align-items: start;
-
-	@media (width <= 960px) {
-		grid-template-columns: 1fr;
-	}
-}
-
-.beplus-providers-toc {
-	position: sticky;
-	top: 46px;
-	padding: 14px 12px;
+// Providers: tab bar (underline style) + panels as one unified area.
+.beplus-provider-tabs {
 	border: 1px solid #e2e4e7;
 	border-radius: 8px;
 	background: #fff;
 	box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+	overflow: hidden;
 
-	@media (width <= 960px) {
-		position: static;
-	}
-
-	&__title {
-		margin: 0 0 10px;
-		padding: 0 8px;
-		color: $beplus-muted;
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-	}
-
-	&__list {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-
-		li {
-			margin: 0;
-		}
-	}
-
-	&__link {
+	&__bar {
 		display: flex;
+		flex-wrap: wrap;
+		gap: 0;
+		padding: 0 8px;
+		border-bottom: 1px solid #e2e4e7;
+		background: #f9fafb;
+	}
+
+	&__tab {
+		position: relative;
+		display: inline-flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 6px;
-		padding: 7px 8px;
-		border-radius: 6px;
-		color: #3c434a;
-		font-size: 13px;
+		padding: 12px 16px;
+		border: 0;
+		background: transparent;
+		color: #646970;
+		font-size: 14px;
 		font-weight: 500;
-		text-decoration: none;
+		cursor: pointer;
+		transition: color 0.14s ease;
+
+		// Underline indicator.
+		&::after {
+			content: "";
+			position: absolute;
+			bottom: -1px;
+			left: 10px;
+			right: 10px;
+			height: 2px;
+			border-radius: 2px 2px 0 0;
+			background: transparent;
+			transition: background 0.14s ease;
+		}
+
+		.beplus-active-badge {
+			padding: 1px 6px;
+			font-size: 9px;
+		}
 
 		&:hover,
 		&:focus {
 			color: $beplus-primary;
-			background: rgb(0 124 186 / 7%);
-			box-shadow: none;
+			outline: none;
+
+			&::after {
+				background: $beplus-primary;
+			}
 		}
 
-		.beplus-active-badge {
-			padding: 2px 8px;
-			font-size: 9px;
+		&.is-active {
+			color: $beplus-primary;
 			font-weight: 600;
+
+			&::after {
+				background: $beplus-primary;
+			}
+
+			.beplus-active-badge {
+				background: $beplus-primary;
+				color: #fff;
+			}
 		}
 	}
-}
 
-.beplus-providers-cards {
-	min-width: 0;
+	&__panels {
+		min-width: 0;
+	}
+
+	&__panel {
+		display: none;
+		padding: 20px 24px;
+		min-height: 400px;
+
+		// Panels contain .beplus-alt-settings__card which has its own padding;
+		// remove double-padding by stripping the card's box so it sits flush.
+		.beplus-alt-settings__card {
+			margin-bottom: 0;
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			box-shadow: none;
+
+			.beplus-test-btn {
+				margin: 10px 0;
+			}
+
+			.beplus-test-status {
+				display: block;
+			}
+		}
+
+		&.is-active {
+			display: block;
+		}
+	}
 }
 
 // "Active" badge. Sits to the right of the connection pill in a card header and
@@ -422,4 +453,146 @@
 
 body.beplus-modal-open {
 	overflow: hidden;
+}
+
+// Backups table: widen the Actions column so buttons don't wrap.
+.beplus-backup-col-actions {
+	width: 270px;
+}
+
+// Model advice section — below the provider tabs.
+.beplus-model-advice {
+	margin-top: 16px;
+	padding: 18px 20px;
+	border: 1px solid #e2e4e7;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+	border-left: 4px solid $beplus-primary;
+
+	&__head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 8px;
+
+		.beplus-icon {
+			--beplus-icon-size: 18px;
+
+			color: $beplus-warning;
+		}
+	}
+
+	&__title {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 700;
+		color: $beplus-dark;
+	}
+
+	&__desc {
+		margin: 0 0 16px;
+		font-size: 13px;
+		line-height: 1.55;
+		color: $beplus-muted;
+		max-width: 670px;
+	}
+
+	&__tips {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 10px;
+	}
+}
+
+.beplus-model-tip {
+	display: flex;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: 7px;
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	font-size: 13px;
+
+	p {
+		margin: 3px 0 0;
+		font-size: 12px;
+		line-height: 1.5;
+		color: $beplus-muted;
+	}
+
+	strong {
+		font-size: 13px;
+		color: $beplus-dark;
+	}
+
+	&__icon {
+		flex: 0 0 auto;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		margin-top: 1px;
+		border-radius: 50%;
+		font-size: 12px;
+		font-weight: 700;
+		line-height: 1;
+
+		&--good {
+			background: #d1fae5;
+			color: #065f46;
+		}
+
+		&--bad {
+			background: #fee2e2;
+			color: #991b1b;
+		}
+
+		&--info {
+			background: #dbeafe;
+			color: #1e40af;
+			font-style: italic;
+		}
+	}
+}
+
+// API key input row: field + remove button inline.
+.beplus-key-input-wrap {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+
+	.regular-text {
+		margin: 0;
+	}
+
+	.beplus-remove-key-btn {
+		flex: 0 0 auto;
+		color: $beplus-danger;
+		border-color: $beplus-danger;
+
+		&:hover,
+		&:focus {
+			background: $beplus-danger;
+			border-color: $beplus-danger;
+			color: #fff;
+		}
+
+		&:disabled {
+			color: $beplus-muted;
+			border-color: $beplus-muted;
+			background: transparent;
+			cursor: default;
+			opacity: 0.7;
+		}
+	}
+}
+
+// Input visual when key removal is queued (before Save).
+.beplus-key-pending-remove {
+	border-color: $beplus-danger !important;
+	color: $beplus-danger;
+	background: #fef2f2;
 }

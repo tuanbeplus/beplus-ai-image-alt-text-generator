@@ -88,18 +88,21 @@ class BulkGeneratorPage extends AbstractModule {
 
 		$settings_url = admin_url( 'admin.php?page=beplus-ai-image-alt-text-generator-settings' );
 
-		$preset_id    = (string) ( $settings['prompt_preset'] ?? 'general' );
-		$preset       = \BeplusAiImageAltTextGenerator\Engine\Presets::get( $preset_id );
-		$preset_label = $preset ? (string) $preset['label'] : $preset_id;
-		$max_length   = (int) ( $settings['max_length'] ?? 125 );
+		$preset_id  = (string) ( $settings['prompt_preset'] ?? 'general' );
+		$preset     = \BeplusAiImageAltTextGenerator\Engine\Presets::get( $preset_id );
+		$max_length = (int) ( $settings['max_length'] ?? 125 );
 
-		// Setup state drives both the summary card and the first-run overlay.
-		$setup = array(
-			'provider' => (bool) $is_configured,
-			'preset'   => null !== $preset,
-			'run'      => $this->has_generated_alt_text(),
-		);
-		$setup_done = ! in_array( false, $setup, true );
+		// All providers for the setup select dropdown.
+		$all_providers = $registry->get_providers();
+
+		// All presets for the preset select dropdown.
+		$all_presets = \BeplusAiImageAltTextGenerator\Engine\Presets::all();
+
+		// Preset readiness: site_brand needs an analysed profile, custom needs
+		// at least a system prompt. Used to drive inline warnings in JS.
+		$site_profile_ok   = ! empty( $settings['site_system_prompt'] );
+		$custom_prompt_ok  = ! empty( $settings['custom_system_prompt'] ) || ! empty( $settings['custom_user_prompt'] );
+		$rules_settings_url = esc_url( $settings_url . '&tab=rules' );
 		?>
 		<div class="wrap beplus-alt-text-wrap">
 			<div class="beplus-alt-header" style="<?php echo esc_attr( '--beplus-header-banner: url(' . $this->plugin_url . 'admin/imgs/beplus-ai-alt-text-generator-banner.webp)' ); ?>">
@@ -113,151 +116,148 @@ class BulkGeneratorPage extends AbstractModule {
 			</div>
 
 			<?php
-			// Setup summary. A new install lands here without visiting Settings, so the
-			// three values that decide the output are shown in place, each linked to the
-			// tab that owns it (D-043).
+			// Setup card: three inline-editable fields (provider, preset, max length).
+			// Each select saves via POST /site/save-setup without navigating away.
+			// If the selected provider is unconfigured, an inline warning with a
+			// "Go to Settings" link (opens new tab) appears below the field (D-043).
 			?>
-			<div class="beplus-setup-summary" id="beplus-setup-summary">
-				<div class="beplus-setup-summary__head">
-					<h2 class="beplus-setup-summary__title"><?php esc_html_e( 'Setup', 'beplus-ai-image-alt-text-generator' ); ?></h2>
-					<a class="beplus-setup-summary__link" href="<?php echo esc_url( $settings_url ); ?>">
-						<?php esc_html_e( 'Open settings', 'beplus-ai-image-alt-text-generator' ); ?>
-					</a>
+			<div class="beplus-setup-card" id="beplus-setup-card">
+				<div class="beplus-setup-card__head">
+					<h2 class="beplus-setup-card__title">
+						<?php esc_html_e( 'Generation Setup', 'beplus-ai-image-alt-text-generator' ); ?>
+					</h2>
+					<span class="beplus-setup-card__hint"><?php esc_html_e( 'Changes save instantly.', 'beplus-ai-image-alt-text-generator' ); ?></span>
 				</div>
-				<ul class="beplus-setup-summary__list">
-					<li>
-						<span class="beplus-setup-summary__label"><?php esc_html_e( 'Active provider', 'beplus-ai-image-alt-text-generator' ); ?></span>
-						<span class="beplus-setup-summary__value">
-							<?php echo esc_html( $provider ? $provider->get_name() : __( 'None', 'beplus-ai-image-alt-text-generator' ) ); ?>
-							<span class="beplus-provider-pill <?php echo $is_configured ? 'is-ready' : 'is-missing'; ?>">
+
+				<div class="beplus-setup-card__fields">
+
+					<!-- Field: Active Provider -->
+					<div class="beplus-setup-field" id="beplus-setup-field-provider">
+						<label class="beplus-setup-field__label" for="setup_active_provider">
+							<?php esc_html_e( 'AI Provider', 'beplus-ai-image-alt-text-generator' ); ?>
+						</label>
+						<div class="beplus-setup-field__control">
+							<select id="setup_active_provider" class="beplus-select beplus-setup-select"
+								data-setup-field="active_provider"
+								data-providers-url="<?php echo esc_url( $settings_url . '&tab=providers' ); ?>">
+								<?php foreach ( $all_providers as $pid => $pobj ) : ?>
+									<option value="<?php echo esc_attr( $pid ); ?>"
+										<?php selected( (string) ( $settings['active_provider'] ?? 'beplus_free' ), $pid ); ?>
+										data-configured="<?php echo $pobj->is_configured() ? '1' : '0'; ?>"
+										data-name="<?php echo esc_attr( $pobj->get_name() ); ?>"
+										data-is-free="<?php echo ( 'beplus_free' === $pid ) ? '1' : '0'; ?>">
+										<?php echo esc_html( $pobj->get_name() ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+							<span class="beplus-provider-pill <?php echo $is_configured ? 'is-ready' : 'is-missing'; ?>" id="setup-provider-pill">
 								<?php echo $is_configured ? esc_html__( 'Ready', 'beplus-ai-image-alt-text-generator' ) : esc_html__( 'Missing key', 'beplus-ai-image-alt-text-generator' ); ?>
 							</span>
-						</span>
-						<a class="beplus-setup-summary__edit" href="<?php echo esc_url( $settings_url . '&tab=providers' ); ?>">
-							<?php esc_html_e( 'Change', 'beplus-ai-image-alt-text-generator' ); ?>
-						</a>
-					</li>
-					<li>
-						<span class="beplus-setup-summary__label"><?php esc_html_e( 'Prompt formula', 'beplus-ai-image-alt-text-generator' ); ?></span>
-						<span class="beplus-setup-summary__value"><?php echo esc_html( $preset_label ); ?></span>
-						<a class="beplus-setup-summary__edit" href="<?php echo esc_url( $settings_url . '&tab=rules' ); ?>">
-							<?php esc_html_e( 'Change', 'beplus-ai-image-alt-text-generator' ); ?>
-						</a>
-					</li>
-					<li>
-						<span class="beplus-setup-summary__label"><?php esc_html_e( 'Maximum alt text length', 'beplus-ai-image-alt-text-generator' ); ?></span>
-						<span class="beplus-setup-summary__value">
-							<?php
-							echo esc_html(
-								sprintf(
-									/* translators: %d: maximum number of characters */
-									__( '%d characters', 'beplus-ai-image-alt-text-generator' ),
-									$max_length
-								)
-							);
-							?>
-						</span>
-						<a class="beplus-setup-summary__edit" href="<?php echo esc_url( $settings_url . '&tab=rules' ); ?>">
-							<?php esc_html_e( 'Change', 'beplus-ai-image-alt-text-generator' ); ?>
-						</a>
-					</li>
-				</ul>
-			</div>
-
-			<?php
-			// First-run walkthrough: three steps, each linked to the screen that fixes
-			// it. Dismissed per user, and never shown once all three pass.
-			$setup_dismissed = (bool) get_user_meta( get_current_user_id(), 'beplus_quick_setup_dismissed', true );
-			?>
-			<?php if ( ! $setup_done && ! $setup_dismissed ) : ?>
-				<div class="beplus-quick-setup" id="beplus-quick-setup" role="dialog" aria-modal="false"
-					aria-labelledby="beplus-quick-setup-title">
-					<div class="beplus-quick-setup__panel">
-						<div class="beplus-quick-setup__head">
-							<h2 class="beplus-quick-setup__title" id="beplus-quick-setup-title">
-								<?php esc_html_e( 'Quick setup', 'beplus-ai-image-alt-text-generator' ); ?>
-							</h2>
-							<button type="button" class="beplus-quick-setup__close" id="beplus-quick-setup-close"
-								aria-label="<?php esc_attr_e( 'Close setup', 'beplus-ai-image-alt-text-generator' ); ?>">&times;</button>
 						</div>
-
-						<p class="beplus-quick-setup__progress-text" id="beplus-quick-setup-progress-text">
+						<p class="beplus-setup-field__notice<?php echo ( $provider && 'beplus_free' === $provider->get_id() ) ? '' : ' is-hidden'; ?>" id="setup-provider-free-notice">
+							<?php esc_html_e( 'Free tier — shared quota across all users. It can slow down or hit rate limits at peak times. For consistent results, connect your own API key.', 'beplus-ai-image-alt-text-generator' ); ?>
+							<a href="<?php echo esc_url( $settings_url . '&tab=providers' ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Add your own key →', 'beplus-ai-image-alt-text-generator' ); ?></a>
+						</p>
+						<p class="beplus-setup-field__warning<?php echo ( ! $is_configured && ( ! $provider || 'beplus_free' !== $provider->get_id() ) ) ? '' : ' is-hidden'; ?>" id="setup-provider-warning">
 							<?php
-							echo esc_html(
-								sprintf(
-									/* translators: 1: completed steps, 2: total steps */
-									__( 'Step %1$s of %2$s', 'beplus-ai-image-alt-text-generator' ),
-									(string) count( array_filter( $setup ) ),
-									(string) count( $setup )
-								)
+							printf(
+								/* translators: 1: provider name, 2: Settings URL */
+								wp_kses(
+									__( '<strong>%1$s</strong> needs an API key. <a href="%2$s" target="_blank" rel="noopener">Go to Settings →</a>', 'beplus-ai-image-alt-text-generator' ),
+									array(
+										'strong' => array(),
+										'a'      => array( 'href' => array(), 'target' => array(), 'rel' => array() ),
+									)
+								),
+								esc_html( $provider ? $provider->get_name() : (string) ( $settings['active_provider'] ?? '' ) ),
+								esc_url( $settings_url . '&tab=providers' )
 							);
 							?>
 						</p>
-						<div class="beplus-progress-bar beplus-quick-setup__bar" role="progressbar"
-							aria-valuemin="0" aria-valuemax="100"
-							aria-valuenow="<?php echo esc_attr( (string) ( (int) round( count( array_filter( $setup ) ) / count( $setup ) * 100 ) ) ); ?>"
-							id="beplus-quick-setup-bar">
-							<div class="beplus-progress-fill" id="beplus-quick-setup-fill"
-								style="width: <?php echo esc_attr( (string) ( (int) round( count( array_filter( $setup ) ) / count( $setup ) * 100 ) ) ); ?>%;"></div>
-						</div>
-
-						<ol class="beplus-quick-setup__steps">
-							<li class="beplus-quick-setup__step<?php echo $setup['provider'] ? ' is-done' : ''; ?>" data-step="provider">
-								<span class="beplus-quick-setup__marker" aria-hidden="true"></span>
-								<div>
-									<strong><?php esc_html_e( 'Choose a vision provider', 'beplus-ai-image-alt-text-generator' ); ?></strong>
-									<p><?php esc_html_e( 'Beplus Vision (Free) works out of the box. Pick another if you have your own API key.', 'beplus-ai-image-alt-text-generator' ); ?></p>
-									<a href="<?php echo esc_url( $settings_url . '&tab=providers' ); ?>">
-										<?php esc_html_e( 'Open API Providers', 'beplus-ai-image-alt-text-generator' ); ?>
-									</a>
-								</div>
-							</li>
-							<li class="beplus-quick-setup__step<?php echo $setup['preset'] ? ' is-done' : ''; ?>" data-step="preset">
-								<span class="beplus-quick-setup__marker" aria-hidden="true"></span>
-								<div>
-									<strong><?php esc_html_e( 'Pick a prompt formula', 'beplus-ai-image-alt-text-generator' ); ?></strong>
-									<p><?php esc_html_e( 'General SEO & Accessibility suits any site. E-commerce and Current Site Brand write for a shop.', 'beplus-ai-image-alt-text-generator' ); ?></p>
-									<a href="<?php echo esc_url( $settings_url . '&tab=rules' ); ?>">
-										<?php esc_html_e( 'Open Brand Rules & Presets', 'beplus-ai-image-alt-text-generator' ); ?>
-									</a>
-								</div>
-							</li>
-							<li class="beplus-quick-setup__step<?php echo $setup['run'] ? ' is-done' : ''; ?>" data-step="run">
-								<span class="beplus-quick-setup__marker" aria-hidden="true"></span>
-								<div>
-									<strong><?php esc_html_e( 'Generate your first alt text', 'beplus-ai-image-alt-text-generator' ); ?></strong>
-									<p><?php esc_html_e( 'Press Generate on any row below. A backup snapshot is taken before the first write.', 'beplus-ai-image-alt-text-generator' ); ?></p>
-								</div>
-							</li>
-						</ol>
-
-						<div class="beplus-quick-setup__actions">
-							<button type="button" class="button button-primary" id="beplus-quick-setup-done">
-								<?php esc_html_e( 'Got it', 'beplus-ai-image-alt-text-generator' ); ?>
-							</button>
-							<button type="button" class="button button-link" id="beplus-quick-setup-later">
-								<?php esc_html_e( 'Remind me later', 'beplus-ai-image-alt-text-generator' ); ?>
-							</button>
-						</div>
 					</div>
-				</div>
-			<?php endif; ?>
 
-			<?php if ( ! $is_configured ) : ?>
-				<div class="notice notice-warning inline beplus-notice">
-					<p>
-						<strong><?php esc_html_e( 'AI Vision Provider is not configured yet.', 'beplus-ai-image-alt-text-generator' ); ?></strong>
-						<?php
-						printf(
-							/* translators: 1: provider name, 2: Settings link */
-							wp_kses_post( __( 'The selected provider <strong>%1$s</strong> is missing its API key. Add it in <a href="%2$s">Settings &amp; Rules &rarr; API Providers</a>.', 'beplus-ai-image-alt-text-generator' ) ),
-							esc_html( $provider ? $provider->get_name() : (string) $settings['active_provider'] ),
-							esc_url( admin_url( 'admin.php?page=beplus-ai-image-alt-text-generator-settings&tab=providers' ) )
-						);
-						?>
-					</p>
-				</div>
-			<?php endif; ?>
+					<!-- Field: Prompt Preset -->
+					<div class="beplus-setup-field" id="beplus-setup-field-preset">
+						<label class="beplus-setup-field__label" for="setup_prompt_preset">
+							<?php esc_html_e( 'Prompt Formula', 'beplus-ai-image-alt-text-generator' ); ?>
+						</label>
+						<div class="beplus-setup-field__control">
+							<select id="setup_prompt_preset" class="beplus-select beplus-setup-select"
+								data-setup-field="prompt_preset">
+								<?php foreach ( $all_presets as $pid => $pdef ) :
+									$preset_needs_action = '';
+									$preset_action_url   = '';
+									if ( 'site_brand' === $pid && ! $site_profile_ok ) :
+										$preset_needs_action = 'site_brand';
+										$preset_action_url   = $rules_settings_url;
+									elseif ( 'custom' === $pid && ! $custom_prompt_ok ) :
+										$preset_needs_action = 'custom';
+										$preset_action_url   = $rules_settings_url;
+									endif;
+								?>
+									<option value="<?php echo esc_attr( $pid ); ?>"
+										<?php selected( $preset_id, $pid ); ?>
+										data-desc="<?php echo esc_attr( (string) ( $pdef['description'] ?? '' ) ); ?>"
+										data-needs-action="<?php echo esc_attr( $preset_needs_action ); ?>"
+										data-action-url="<?php echo esc_url( $preset_action_url ); ?>">
+										<?php echo esc_html( $pdef['label'] ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<p class="beplus-setup-field__desc" id="setup-preset-desc">
+							<?php echo esc_html( $preset ? (string) ( $preset['description'] ?? '' ) : '' ); ?>
+						</p>
+						<p class="beplus-setup-field__warning<?php echo ( 'site_brand' === $preset_id && ! $site_profile_ok ) ? '' : ' is-hidden'; ?>" id="setup-preset-warning-site-brand">
+							<?php esc_html_e( 'This preset needs a site analysis first.', 'beplus-ai-image-alt-text-generator' ); ?>
+							<a href="<?php echo esc_url( $rules_settings_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Analyse in Settings →', 'beplus-ai-image-alt-text-generator' ); ?></a>
+						</p>
+						<p class="beplus-setup-field__warning<?php echo ( 'custom' === $preset_id && ! $custom_prompt_ok ) ? '' : ' is-hidden'; ?>" id="setup-preset-warning-custom">
+							<?php esc_html_e( 'Custom prompt is empty. Add your system or user prompt in Settings.', 'beplus-ai-image-alt-text-generator' ); ?>
+							<a href="<?php echo esc_url( $rules_settings_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open Settings →', 'beplus-ai-image-alt-text-generator' ); ?></a>
+						</p>
+					</div>
+
+					<!-- Field: Max Alt Text Length -->
+					<div class="beplus-setup-field" id="beplus-setup-field-maxlength">
+						<label class="beplus-setup-field__label" for="setup_max_length">
+							<?php esc_html_e( 'Max Alt Text Length', 'beplus-ai-image-alt-text-generator' ); ?>
+						</label>
+						<div class="beplus-setup-field__control">
+							<select id="setup_max_length" class="beplus-select beplus-setup-select"
+								data-setup-field="max_length">
+								<?php
+								$length_options = array( 70, 100, 125, 150, 200, 250, 300 );
+								if ( ! in_array( $max_length, $length_options, true ) ) {
+									$length_options[] = $max_length;
+									sort( $length_options );
+								}
+								foreach ( $length_options as $len ) :
+								?>
+									<option value="<?php echo esc_attr( (string) $len ); ?>" <?php selected( $max_length, $len ); ?>>
+										<?php
+										echo esc_html(
+											sprintf(
+												/* translators: %d: number of characters */
+												__( '%d characters', 'beplus-ai-image-alt-text-generator' ),
+												$len
+											)
+										);
+										?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<p class="beplus-setup-field__desc">
+							<?php esc_html_e( 'Recommended: 70–125 chars for best accessibility and SEO.', 'beplus-ai-image-alt-text-generator' ); ?>
+						</p>
+					</div>
+
+				</div><!-- /.beplus-setup-card__fields -->
+
+				<div class="beplus-setup-card__status" id="beplus-setup-status" aria-live="polite"></div>
+
+			</div><!-- /#beplus-setup-card -->
 
 			<div class="beplus-alt-card" id="review-panel">
 				<div class="beplus-card-header">

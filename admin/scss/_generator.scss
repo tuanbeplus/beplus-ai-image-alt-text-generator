@@ -169,217 +169,163 @@
 		}
 	}
 
-	// Review Table.
-	// Setup summary: the three values a new install needs, shown on the generator so
-	// nobody has to hunt for the settings screen first (D-043).
-	.beplus-setup-summary {
-		margin-bottom: 18px;
-		padding: 16px 20px;
-		border: 1px solid #e2e4e7;
-		border-radius: 8px;
-		background: #fff;
-		box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+	// Setup card: inline-editable fields for provider, preset and max length.
+	// Replaces the old beplus-setup-summary read-only list and the beplus-quick-setup
+	// floating overlay (D-043).
+	.beplus-setup-card {
+		margin-bottom: 20px;
+		padding: 20px 24px 16px;
+		border: 1px solid $beplus-border;
+		border-radius: $beplus-radius;
+		background: $beplus-bg-card;
+		box-shadow: $beplus-shadow;
+		transition: opacity 0.15s ease;
+
+		&.is-saving {
+			opacity: 0.75;
+			pointer-events: none;
+		}
 
 		&__head {
 			display: flex;
-			align-items: baseline;
+			align-items: center;
 			justify-content: space-between;
 			gap: 12px;
-			margin-bottom: 10px;
+			margin-bottom: 18px;
 		}
 
 		&__title {
+			display: flex;
+			align-items: center;
+			gap: 7px;
 			margin: 0;
-			font-size: 13px;
+			font-size: 18px;
 			font-weight: 700;
-			letter-spacing: 0.04em;
+			color: $beplus-dark;
+		}
+
+		&__hint {
+			font-size: 12px;
+			color: $beplus-muted;
+		}
+
+		&__fields {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 16px 24px;
+
+			@media (width <= 1100px) {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+
+			@media (width <= 700px) {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		&__status {
+			margin-top: 10px;
+			min-height: 18px;
+			font-size: 12px;
+			font-weight: 600;
+			transition: color 0.15s ease;
+
+			&.is-ok {
+				color: $beplus-success;
+			}
+
+			&.is-error {
+				color: $beplus-danger;
+			}
+		}
+	}
+
+	// A single field inside the setup card.
+	.beplus-setup-field {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+
+		&__label {
+			font-size: 11px;
+			font-weight: 700;
+			letter-spacing: 0.05em;
 			text-transform: uppercase;
 			color: $beplus-muted;
 		}
 
-		&__list {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-			gap: 2px 24px;
-			margin: 0;
-			padding: 0;
-			list-style: none;
-
-			li {
-				display: flex;
-				align-items: baseline;
-				gap: 8px;
-				padding: 6px 0;
-				border-bottom: 1px solid #f1f5f9;
-				font-size: 13px;
-
-				&:last-child {
-					border-bottom: 0;
-				}
-			}
-		}
-
-		&__label {
-			flex: 0 0 auto;
-			color: $beplus-muted;
-		}
-
-		&__value {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			flex: 1 1 auto;
-			min-width: 0;
-			font-weight: 600;
-			color: $beplus-dark;
-		}
-
-		&__edit {
-			flex: 0 0 auto;
-			font-size: 12px;
-			text-decoration: none;
-		}
-	}
-
-	// First-run walkthrough.
-	.beplus-quick-setup {
-		position: fixed;
-		right: 24px;
-		bottom: 24px;
-		z-index: 100001;
-		width: min(420px, calc(100vw - 48px));
-
-		@media (width <= 700px) {
-			right: 12px;
-			bottom: 12px;
-			width: calc(100vw - 24px);
-		}
-
-		&__panel {
-			padding: 18px 20px;
-			border: 1px solid #e2e4e7;
-			border-radius: 10px;
-			background: #fff;
-			box-shadow: 0 18px 48px -12px rgb(15 23 42 / 35%);
-		}
-
-		&__head {
+		&__control {
 			display: flex;
 			align-items: center;
-			justify-content: space-between;
-			gap: 12px;
+			gap: 8px;
+
+			.beplus-select {
+				flex: 1 1 auto;
+				min-width: 0;
+				min-height: 36px;
+				margin: 0;
+			}
+
+			// Pill sits right of the select only on the provider field.
+			.beplus-provider-pill {
+				flex: 0 0 auto;
+				white-space: nowrap;
+			}
 		}
 
-		&__title {
+		&__desc {
 			margin: 0;
-			font-size: 16px;
-			font-weight: 700;
-			color: $beplus-dark;
-		}
-
-		&__close {
-			width: 26px;
-			height: 26px;
-			padding: 0;
-			border: 0;
-			border-radius: 4px;
-			background: transparent;
-			color: $beplus-muted;
-			font-size: 20px;
-			line-height: 1;
-			cursor: pointer;
-
-			&:hover,
-			&:focus {
-				background: #f1f5f9;
-				color: $beplus-dark;
-			}
-		}
-
-		&__progress-text {
-			margin: 12px 0 6px;
-			font-size: 12px;
-			font-weight: 600;
+			font-size: 11.5px;
+			line-height: 1.45;
 			color: $beplus-muted;
 		}
 
-		&__bar {
-			height: 8px;
-			border-radius: 999px;
-			background: #e2e8f0;
-			overflow: hidden;
-
-			.beplus-progress-fill {
-				height: 100%;
-				background: linear-gradient(90deg, $beplus-primary, $beplus-success);
-				transition: width 0.35s ease;
-			}
-		}
-
-		&__steps {
-			margin: 16px 0 0;
-			padding: 0;
-			list-style: none;
-			counter-reset: beplus-step;
-		}
-
-		&__step {
-			display: flex;
-			gap: 10px;
-			padding: 10px 0;
-			border-top: 1px solid #f1f5f9;
-			font-size: 13px;
-
-			p {
-				margin: 2px 0 4px;
-				font-size: 12px;
-				line-height: 1.45;
-				color: $beplus-muted;
-			}
+		// Info-level notice (e.g. free-tier caveat) — same style as __desc.
+		&__notice {
+			margin: 0;
+			font-size: 11.5px;
+			line-height: 1.45;
+			color: $beplus-muted;
 
 			a {
-				font-size: 12px;
-			}
-
-			&.is-done {
-				.beplus-quick-setup__marker {
-					background: $beplus-success;
-					border-color: $beplus-success;
-
-					&::after {
-						content: "";
-						position: absolute;
-						inset: 3px;
-						border-radius: 50%;
-						background: #fff;
-					}
-				}
-
-				strong {
-					color: $beplus-muted;
-					text-decoration: line-through;
-				}
-			}
-		}
-
-		&__marker {
-			position: relative;
-			flex: 0 0 auto;
-			width: 18px;
-			height: 18px;
-			margin-top: 2px;
-			border: 2px solid #c3c4c7;
-			border-radius: 50%;
-		}
-
-		&__actions {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-			margin-top: 14px;
-
-			.button-link {
+				color: $beplus-primary;
 				text-decoration: underline;
+
+				&:hover,
+				&:focus {
+					color: $beplus-primary-dark;
+				}
+			}
+
+			&.is-hidden {
+				display: none;
+			}
+		}
+
+		&__warning {
+			margin: 0;
+			padding: 7px 10px;
+			border-radius: 6px;
+			background: #fef2f2;
+			border: 1px solid #fecaca;
+			font-size: 12px;
+			line-height: 1.45;
+			color: $beplus-danger;
+
+			a {
+				color: $beplus-danger;
+				font-weight: 600;
+				text-decoration: underline;
+				white-space: nowrap;
+
+				&:hover,
+				&:focus {
+					color: #c0392b;
+				}
+			}
+
+			&.is-hidden {
+				display: none;
 			}
 		}
 	}

@@ -156,7 +156,7 @@
 		initClearAlt();
 		initMediaAltButtons();
 		initScrollTop();
-		initQuickSetup();
+		initSetupCard();
 
 		loadPage( state.page, { pushUrl: false } );
 	} );
@@ -1999,46 +1999,187 @@
 	 * only client job is remembering the dismissal. "Remind me later" hides it for the
 	 * rest of this page view without writing anything.
 	 */
-	function initQuickSetup() {
-		var $overlay = $( '#beplus-quick-setup' );
+	/**
+	 * Setup card: three inline selects (provider, preset, max length) that
+	 * save to the database via POST /site/save-setup without navigating away.
+	 *
+	 * - On change: debounce 400 ms then POST the single changed field.
+	 * - Provider pill and warning update immediately on change (before the save
+	 *   returns), so the UI feels responsive, then confirms from the response.
+	 * - If a provider is not configured, the warning shows a "Go to Settings"
+	 *   link that opens in a new tab.
+	 */
+	function initSetupCard() {
+		var $card = $( '#beplus-setup-card' );
 
-		if ( ! $overlay.length ) {
+		if ( ! $card.length ) {
 			return;
 		}
 
-		function dismiss( permanent ) {
-			$overlay.slideUp( 160, function () {
-				$( this ).remove();
-			} );
+		var $status   = $( '#beplus-setup-status' );
+		var saveTimer = null;
+		var SAVE_DELAY = 400;
 
-			if ( ! permanent ) {
-				return;
+		/** Map of preset id → description string, built from data-desc attributes. */
+		var presetDescs = {};
+		$( '#setup_prompt_preset option' ).each( function () {
+			var id   = $( this ).val();
+			var desc = $( this ).data( 'desc' );
+			if ( id && desc ) {
+				presetDescs[ id ] = desc;
 			}
+		} );
+
+		/**
+		 * Show a brief status message in the card footer.
+		 *
+		 * @param {string}  msg     Message text.
+		 * @param {boolean} isError Whether to style as an error.
+		 */
+		function showStatus( msg, isError ) {
+			$status
+				.text( msg )
+				.removeClass( 'is-error is-ok' )
+				.addClass( isError ? 'is-error' : 'is-ok' );
+
+			clearTimeout( showStatus._timer );
+			showStatus._timer = setTimeout( function () {
+				$status.text( '' ).removeClass( 'is-error is-ok' );
+			}, 3000 );
+		}
+
+		/**
+		 * Update the provider pill, free-tier notice and missing-key warning
+		 * based on the currently selected option's data attributes.
+		 */
+		function syncProviderUI() {
+			var $sel    = $( '#setup_active_provider' );
+			var $opt    = $sel.find( 'option:selected' );
+			var ready   = $opt.data( 'configured' ) === 1 || $opt.data( 'configured' ) === '1';
+			var isFree  = $opt.data( 'is-free' ) === 1 || $opt.data( 'is-free' ) === '1';
+			var name    = $opt.data( 'name' ) || $opt.text();
+
+			var $pill        = $( '#setup-provider-pill' );
+			var $freeNotice  = $( '#setup-provider-free-notice' );
+			var $warning     = $( '#setup-provider-warning' );
+			var providersUrl = $sel.data( 'providers-url' ) || '';
+
+			// Pill: free tier is always "Ready" (it has a bundled key).
+			$pill
+				.text( ready ? 'Ready' : 'Missing key' )
+				.removeClass( 'is-ready is-missing' )
+				.addClass( ready ? 'is-ready' : 'is-missing' );
+
+			// Free-tier notice — only shown when beplus_free is selected.
+			$freeNotice.toggleClass( 'is-hidden', ! isFree );
+
+			// Missing-key warning — only for non-free unconfigured providers.
+			if ( ! ready && ! isFree ) {
+				$warning
+					.html(
+						'<strong>' + esc( name ) + '</strong> needs an API key.' +
+						( providersUrl
+							? ' <a href="' + esc( providersUrl ) + '" target="_blank" rel="noopener">Go to Settings \u2192</a>'
+							: '' )
+					)
+					.removeClass( 'is-hidden' );
+			} else {
+				$warning.addClass( 'is-hidden' );
+			}
+		}
+
+		/**
+		 * Update the preset description and any action warning (site_brand needs
+		 * analysis, custom needs a prompt) for the currently selected preset.
+		 */
+		function syncPresetUI() {
+			var $sel  = $( '#setup_prompt_preset' );
+			var $opt  = $sel.find( 'option:selected' );
+			var value = $opt.val();
+
+			// Update description.
+			var desc = presetDescs[ value ] || '';
+			$( '#setup-preset-desc' ).text( desc );
+
+			// Show/hide per-preset warnings.
+			$( '#setup-preset-warning-site-brand' ).toggleClass( 'is-hidden', value !== 'site_brand' || $opt.data( 'needs-action' ) !== 'site_brand' );
+			$( '#setup-preset-warning-custom' ).toggleClass( 'is-hidden', value !== 'custom' || $opt.data( 'needs-action' ) !== 'custom' );
+		}
+
+		/**
+		 * Save a single field to the database.
+		 *
+		 * @param {string} field  Setting key (active_provider | prompt_preset | max_length).
+		 * @param {*}      value  New value.
+		 */
+		function saveField( field, value ) {
+			var payload = {};
+			payload[ field ] = value;
+
+			$card.addClass( 'is-saving' );
 
 			$.ajax( {
-				url: beplusAltText.restUrl + 'site/setup-dismissed',
+				url: beplusAltText.restUrl + 'site/save-setup',
 				method: 'POST',
+				contentType: 'application/json',
+				data: JSON.stringify( payload ),
 				beforeSend: function ( xhr ) {
 					xhr.setRequestHeader( 'X-WP-Nonce', beplusAltText.nonce );
 				},
 				dataType: 'json'
-			} );
+			} )
+				.done( function ( resp ) {
+					if ( resp && resp.success ) {
+						showStatus( 'Saved.', false );
+
+						// Confirm provider state from server response.
+						if ( resp.provider && field === 'active_provider' ) {
+							var $opt = $( '#setup_active_provider option[value="' + esc( resp.provider.id ) + '"]' );
+							$opt.attr( 'data-configured', resp.provider.configured ? '1' : '0' );
+							syncProviderUI();
+
+							// Also update the global localized provider object so the
+							// generation guard stays in sync without a page reload.
+							if ( beplusAltText.provider ) {
+								beplusAltText.provider.id         = resp.provider.id;
+								beplusAltText.provider.name       = resp.provider.name;
+								beplusAltText.provider.configured = resp.provider.configured;
+							}
+						}
+					} else {
+						showStatus( 'Save failed.', true );
+					}
+				} )
+				.fail( function () {
+					showStatus( 'Save failed.', true );
+				} )
+				.always( function () {
+					$card.removeClass( 'is-saving' );
+				} );
 		}
 
-		$( '#beplus-quick-setup-done, #beplus-quick-setup-close' ).on( 'click', function ( e ) {
-			e.preventDefault();
-			dismiss( true );
-		} );
+		// Run sync on page load to reflect the server-rendered selection state.
+		syncProviderUI();
+		syncPresetUI();
 
-		$( '#beplus-quick-setup-later' ).on( 'click', function ( e ) {
-			e.preventDefault();
-			dismiss( false );
-		} );
+		// On change: update UI immediately, then debounce the save.
+		$( '.beplus-setup-select' ).on( 'change', function () {
+			var field = $( this ).data( 'setup-field' );
+			var value = $( this ).val();
 
-		$( document ).on( 'keydown', function ( e ) {
-			if ( 'Escape' === e.key ) {
-				dismiss( false );
+			// Instant UI feedback before the round-trip.
+			if ( field === 'active_provider' ) {
+				syncProviderUI();
 			}
+
+			if ( field === 'prompt_preset' ) {
+				syncPresetUI();
+			}
+
+			clearTimeout( saveTimer );
+			saveTimer = setTimeout( function () {
+				saveField( field, value );
+			}, SAVE_DELAY );
 		} );
 	}
 

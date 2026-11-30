@@ -43,7 +43,7 @@ class BackupsTab {
 						<th><?php esc_html_e( 'Images Stored', 'beplus-ai-image-alt-text-generator' ); ?></th>
 						<th><?php esc_html_e( 'File Size', 'beplus-ai-image-alt-text-generator' ); ?></th>
 						<th><?php esc_html_e( 'Note', 'beplus-ai-image-alt-text-generator' ); ?></th>
-						<th><?php esc_html_e( 'Actions', 'beplus-ai-image-alt-text-generator' ); ?></th>
+						<th class="beplus-backup-col-actions"><?php esc_html_e( 'Actions', 'beplus-ai-image-alt-text-generator' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>

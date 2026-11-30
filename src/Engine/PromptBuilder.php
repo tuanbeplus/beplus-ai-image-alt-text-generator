@@ -69,13 +69,16 @@ class PromptBuilder {
 	 * @return string
 	 */
 	public static function build_user_prompt( array $context, array $settings ): string {
-		$preset_id = self::preset_id( $settings );
-		$preset    = Presets::get( $preset_id );
+		$preset_id  = self::preset_id( $settings );
+		$preset     = Presets::get( $preset_id );
+		$max_length = (int) ( $settings['max_length'] ?? 125 );
 
 		if ( Presets::CUSTOM === $preset_id && ! empty( $settings['custom_user_prompt'] ) ) {
 			$prompt = self::render_template( (string) $settings['custom_user_prompt'], $context, $settings );
 		} else {
-			$prompt = self::context_block( $context ) . "\n\n" . self::instruction( $preset_id, $preset, $settings );
+			$instruction = self::instruction( $preset_id, $preset, $settings );
+			$instruction = self::append_length_hint( $instruction, $max_length );
+			$prompt      = self::context_block( $context ) . "\n\n" . $instruction;
 		}
 
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- name is a HookManager constant; the value is prefixed.
@@ -149,6 +152,26 @@ class PromptBuilder {
 		}
 
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Append a character-limit hint to a closing instruction.
+	 *
+	 * The hint is added in plain English so every model can follow it regardless
+	 * of how it handles tokens. It goes at the end of the instruction so it does
+	 * not break the sentence that came before it.
+	 *
+	 * @param string $instruction Base instruction.
+	 * @param int    $max_length  Maximum character count from settings.
+	 * @return string
+	 */
+	private static function append_length_hint( string $instruction, int $max_length ): string {
+		if ( $max_length <= 0 ) {
+			return $instruction;
+		}
+
+		return rtrim( $instruction, '.' )
+			. sprintf( ' Keep the response under %d characters.', $max_length );
 	}
 
 	/**

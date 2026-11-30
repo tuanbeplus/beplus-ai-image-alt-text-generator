@@ -34,6 +34,8 @@
 		initBackupViewer();
 		initModelPicker();
 		initLogs();
+		initProviderTabs();
+		initRemoveKey();
 	} );
 
 	/**
@@ -448,6 +450,91 @@
 						alert( 'Delete failed.' );
 					}
 				} );
+		} );
+	}
+
+	/**
+	 * "Remove key" button: confirm then mark the hidden clear field so the
+	 * server wipes the stored secret on save.
+	 */
+	function initRemoveKey() {
+		$( document ).on( 'click', '.beplus-remove-key-btn', function () {
+			var $btn      = $( this );
+			var msg       = $btn.data( 'confirm' ) || 'Remove this API key?';
+			var fieldId   = $btn.data( 'field' );
+			var clearId   = $btn.data( 'clear' );
+
+			if ( ! window.confirm( msg ) ) {
+				return;
+			}
+
+			// Mark the clear flag so sanitize_settings() wipes the key on save.
+			$( '#' + clearId ).val( '1' );
+
+			// Visual: replace the saved-key placeholder with empty state and
+			// hide the remove button + hint so it is obvious the key is queued
+			// for removal.
+			$( '#' + fieldId )
+				.val( '' )
+				.attr( 'placeholder', 'Key will be removed on save' )
+				.addClass( 'beplus-key-pending-remove' );
+
+			$btn.prop( 'disabled', true ).text( 'Key queued for removal' );
+			$( '#' + fieldId + '-hint' ).hide();
+		} );
+	}
+
+	/**
+	 * Provider tabs: horizontal tab bar that shows/hides panels without a page
+	 * reload. The active tab id is kept in sessionStorage so a save-and-redirect
+	 * returns to the same provider.
+	 */
+	function initProviderTabs() {
+		var $wrap = $( '.beplus-provider-tabs' );
+
+		if ( ! $wrap.length ) {
+			return;
+		}
+
+		var STORAGE_KEY = 'beplus_provider_tab';
+
+		/**
+		 * Activate a tab by its data-tab value.
+		 *
+		 * @param {string} tabId
+		 */
+		function activate( tabId ) {
+			var $tabs   = $wrap.find( '.beplus-provider-tabs__tab' );
+			var $panels = $wrap.find( '.beplus-provider-tabs__panel' );
+
+			$tabs.each( function () {
+				var isThis = $( this ).data( 'tab' ) === tabId;
+				$( this )
+					.toggleClass( 'is-active', isThis )
+					.attr( 'aria-selected', isThis ? 'true' : 'false' );
+			} );
+
+			$panels.each( function () {
+				$( this ).toggleClass( 'is-active', $( this ).attr( 'id' ) === 'beplus-provider-panel-' + tabId );
+			} );
+
+			try {
+				sessionStorage.setItem( STORAGE_KEY, tabId );
+			} catch ( e ) { /* storage blocked */ }
+		}
+
+		// Restore previously open tab (survives the save redirect).
+		var stored  = '';
+		try { stored = sessionStorage.getItem( STORAGE_KEY ) || ''; } catch ( e ) { /* blocked */ }
+
+		var defaultTab = $wrap.data( 'default-tab' ) || 'active_provider';
+		var openTab    = stored && $wrap.find( '[data-tab="' + stored + '"]' ).length ? stored : defaultTab;
+
+		activate( openTab );
+
+		// Click handler.
+		$wrap.on( 'click', '.beplus-provider-tabs__tab', function () {
+			activate( $( this ).data( 'tab' ) );
 		} );
 	}
 

@@ -2,11 +2,12 @@
 /**
  * ApiProvidersTab — AI Vision provider configuration and live connection tests.
  *
- * Layout: a sticky left-hand table of contents lists one entry per provider card
- * in render order, and every card carries a badge when it is the active provider.
- * Model pickers read from the bundled `Providers\ModelCatalog` (D-038) — no REST
- * discovery happens on page load, so the dropdown is identical for every install
- * and works without an outbound call.
+ * Layout: a horizontal tab bar (one tab per provider) with the Active Provider
+ * card always first. Switching tabs is handled client-side by JS so the form
+ * stays intact and no settings are lost between tab switches.
+ *
+ * Model pickers read from the bundled `Providers\ModelCatalog` (D-038) — no
+ * REST discovery happens on page load.
  *
  * @package BeplusAiImageAltTextGenerator
  * @subpackage Settings\Tabs
@@ -22,8 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Settings → API Providers tab: sidebar TOC, one card per provider, bundled model
- * lists.
+ * Settings → API Providers tab: horizontal provider tabs, one panel per provider.
  */
 class ApiProvidersTab {
 
@@ -38,49 +38,23 @@ class ApiProvidersTab {
 		$active    = $registry->get_active_provider();
 		$active_id = (string) $settings['active_provider'];
 
-		// Card order. Custom sits directly after the Active Provider card so a
-		// user running their own gateway finds it without scrolling past the six
-		// first-party providers it is an alternative to. The bundled free provider
-		// is rendered by hand above these, so it is not part of this list.
-		$providers = array(
-			'gemini'      => array(
-				'title' => __( 'Google Gemini', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'gemini',
-			),
-			'openai'      => array(
-				'title' => __( 'OpenAI', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'openai',
-			),
-			'anthropic'   => array(
-				'title' => __( 'Anthropic Claude', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'anthropic',
-			),
-			'commandcode' => array(
-				'title' => __( 'Command Code', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'commandcode',
-			),
-			'deepseek'    => array(
-				'title' => __( 'DeepSeek', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'deepseek',
-			),
-			'grok'        => array(
-				'title' => __( 'Grok (xAI)', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'grok',
-			),
-			'openrouter'  => array(
-				'title' => __( 'OpenRouter', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'openrouter',
-			),
-			'custom'      => array(
-				'title' => __( 'Custom Provider', 'beplus-ai-image-alt-text-generator' ),
-				'icon'  => 'custom',
-			),
+		// Tab definitions: one tab per provider (Active Provider is a standalone card above).
+		$tabs = array(
+			'beplus_free' => __( 'Beplus Free', 'beplus-ai-image-alt-text-generator' ),
+			'gemini'      => __( 'Google Gemini', 'beplus-ai-image-alt-text-generator' ),
+			'openai'      => __( 'OpenAI', 'beplus-ai-image-alt-text-generator' ),
+			'anthropic'   => __( 'Anthropic', 'beplus-ai-image-alt-text-generator' ),
+			'commandcode' => __( 'Command Code', 'beplus-ai-image-alt-text-generator' ),
+			'deepseek'    => __( 'DeepSeek', 'beplus-ai-image-alt-text-generator' ),
+			'grok'        => __( 'Grok', 'beplus-ai-image-alt-text-generator' ),
+			'openrouter'  => __( 'OpenRouter', 'beplus-ai-image-alt-text-generator' ),
+			'custom'      => __( 'Custom', 'beplus-ai-image-alt-text-generator' ),
 		);
 
-		// Custom goes straight after the Active Provider card, not at the end.
-		$custom_card = $providers['custom'];
-		unset( $providers['custom'] );
+		// Default open tab: show the active provider's own panel, or beplus_free.
+		$default_tab = isset( $tabs[ $active_id ] ) ? $active_id : 'beplus_free';
 		?>
+
 		<?php if ( ! $active || ! $active->is_configured() ) : ?>
 			<div class="notice notice-warning inline">
 				<p>
@@ -95,84 +69,164 @@ class ApiProvidersTab {
 			</div>
 		<?php endif; ?>
 
-		<div class="beplus-providers-layout">
-			<nav class="beplus-providers-toc" aria-label="<?php esc_attr_e( 'Providers on this page', 'beplus-ai-image-alt-text-generator' ); ?>">
-				<p class="beplus-providers-toc__title"><?php esc_html_e( 'Providers', 'beplus-ai-image-alt-text-generator' ); ?></p>
-				<ul class="beplus-providers-toc__list">
-					<li>
-						<a href="#beplus-card-active-provider" class="beplus-providers-toc__link">
-							<?php esc_html_e( 'Active Provider', 'beplus-ai-image-alt-text-generator' ); ?>
-						</a>
-					</li>
-					<li>
-						<a href="#beplus-card-beplus_free" class="beplus-providers-toc__link">
-							<?php esc_html_e( 'Beplus Vision (Free)', 'beplus-ai-image-alt-text-generator' ); ?>
-							<?php if ( 'beplus_free' === $active_id ) : ?>
-								<span class="beplus-active-badge"><?php esc_html_e( 'Active', 'beplus-ai-image-alt-text-generator' ); ?></span>
-							<?php endif; ?>
-						</a>
-					</li>
-					<li>
-						<a href="#beplus-card-custom" class="beplus-providers-toc__link">
-							<?php echo esc_html( $custom_card['title'] ); ?>
-							<?php if ( 'custom' === $active_id ) : ?>
-								<span class="beplus-active-badge"><?php esc_html_e( 'Active', 'beplus-ai-image-alt-text-generator' ); ?></span>
-							<?php endif; ?>
-						</a>
-					</li>
-					<?php foreach ( $providers as $provider_id => $provider ) : ?>
-						<li>
-							<a href="#beplus-card-<?php echo esc_attr( $provider_id ); ?>" class="beplus-providers-toc__link">
-								<?php echo esc_html( $provider['title'] ); ?>
-								<?php if ( $provider_id === $active_id ) : ?>
-									<span class="beplus-active-badge"><?php esc_html_e( 'Active', 'beplus-ai-image-alt-text-generator' ); ?></span>
-								<?php endif; ?>
-							</a>
-						</li>
-					<?php endforeach; ?>
-				</ul>
-			</nav>
+		<?php self::render_active_provider_card( $settings ); ?>
 
-			<div class="beplus-providers-cards">
-				<?php
-				self::render_active_provider_card( $settings );
-				self::render_beplus_free_card( $settings, 'beplus_free' === $active_id );
-				?>
+		<div class="beplus-provider-tabs" data-default-tab="<?php echo esc_attr( $default_tab ); ?>">
 
-				<?php
-				self::render_custom_card( $settings, 'custom' === $active_id );
-				self::render_gemini_card( $settings, 'gemini' === $active_id );
-				self::render_openai_card( $settings, 'openai' === $active_id );
-				self::render_anthropic_card( $settings, 'anthropic' === $active_id );
-				self::render_commandcode_card( $settings, 'commandcode' === $active_id );
-				self::render_compatible_card(
-					$settings,
-					'deepseek',
-					__( 'DeepSeek', 'beplus-ai-image-alt-text-generator' ),
-					__( 'Vision works on deepseek-v4-flash. Thinking models return an empty answer; deepseek-v4-pro does not accept images.', 'beplus-ai-image-alt-text-generator' ),
-					'https://api.deepseek.com',
-					'e.g. deepseek-v4-flash',
-					'deepseek' === $active_id
-				);
-				self::render_compatible_card(
-					$settings,
-					'grok',
-					__( 'Grok (xAI)', 'beplus-ai-image-alt-text-generator' ),
-					__( 'grok-4.7 accepts images, but reasoning often cannot be turned off, so expect empty answers. Prefer Gemini Flash-Lite or GPT-4o-mini.', 'beplus-ai-image-alt-text-generator' ),
-					'https://api.x.ai/v1',
-					'e.g. grok-4.7',
-					'grok' === $active_id
-				);
-				self::render_compatible_card(
-					$settings,
-					'openrouter',
-					__( 'OpenRouter', 'beplus-ai-image-alt-text-generator' ),
-					__( 'Pick a vision model that answers directly, such as google/gemini-2.5-flash or openai/gpt-4o-mini. Skip slugs with thinking, reasoner, or medium.', 'beplus-ai-image-alt-text-generator' ),
-					'https://openrouter.ai/api/v1',
-					'e.g. google/gemini-2.5-flash',
-					'openrouter' === $active_id
-				);
+			<!-- Tab bar -->
+			<div class="beplus-provider-tabs__bar" role="tablist" aria-label="<?php esc_attr_e( 'AI Providers', 'beplus-ai-image-alt-text-generator' ); ?>">
+				<?php foreach ( $tabs as $tab_id => $tab_label ) :
+					$is_active_tab  = ( $tab_id === $default_tab );
+					$is_active_prov = ( $tab_id === $active_id );
 				?>
+					<button type="button"
+						class="beplus-provider-tabs__tab<?php echo $is_active_tab ? ' is-active' : ''; ?>"
+						role="tab"
+						aria-selected="<?php echo $is_active_tab ? 'true' : 'false'; ?>"
+						aria-controls="beplus-provider-panel-<?php echo esc_attr( $tab_id ); ?>"
+						id="beplus-provider-tab-<?php echo esc_attr( $tab_id ); ?>"
+						data-tab="<?php echo esc_attr( $tab_id ); ?>">
+						<?php echo esc_html( $tab_label ); ?>
+						<?php if ( $is_active_prov ) : ?>
+							<span class="beplus-active-badge"><?php esc_html_e( 'Active', 'beplus-ai-image-alt-text-generator' ); ?></span>
+						<?php endif; ?>
+					</button>
+				<?php endforeach; ?>
+			</div>
+
+			<!-- Panels -->
+			<div class="beplus-provider-tabs__panels">
+
+				<!-- Panel: Beplus Vision (Free) -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'beplus_free' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-beplus_free"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-beplus_free">
+					<?php self::render_beplus_free_card( $settings, 'beplus_free' === $active_id ); ?>
+				</div>
+
+				<!-- Panel: Google Gemini -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'gemini' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-gemini"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-gemini">
+					<?php self::render_gemini_card( $settings, 'gemini' === $active_id ); ?>
+				</div>
+
+				<!-- Panel: OpenAI -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'openai' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-openai"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-openai">
+					<?php self::render_openai_card( $settings, 'openai' === $active_id ); ?>
+				</div>
+
+				<!-- Panel: Anthropic -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'anthropic' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-anthropic"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-anthropic">
+					<?php self::render_anthropic_card( $settings, 'anthropic' === $active_id ); ?>
+				</div>
+
+				<!-- Panel: Command Code -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'commandcode' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-commandcode"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-commandcode">
+					<?php self::render_commandcode_card( $settings, 'commandcode' === $active_id ); ?>
+				</div>
+
+				<!-- Panel: DeepSeek -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'deepseek' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-deepseek"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-deepseek">
+					<?php self::render_compatible_card(
+						$settings,
+						'deepseek',
+						__( 'DeepSeek', 'beplus-ai-image-alt-text-generator' ),
+						__( 'Vision works on deepseek-v4-flash. Thinking models return an empty answer; deepseek-v4-pro does not accept images.', 'beplus-ai-image-alt-text-generator' ),
+						'https://api.deepseek.com',
+						'e.g. deepseek-v4-flash',
+						'deepseek' === $active_id
+					); ?>
+				</div>
+
+				<!-- Panel: Grok -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'grok' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-grok"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-grok">
+					<?php self::render_compatible_card(
+						$settings,
+						'grok',
+						__( 'Grok (xAI)', 'beplus-ai-image-alt-text-generator' ),
+						__( 'grok-4.7 accepts images, but reasoning often cannot be turned off, so expect empty answers. Prefer Gemini Flash-Lite or GPT-4o-mini.', 'beplus-ai-image-alt-text-generator' ),
+						'https://api.x.ai/v1',
+						'e.g. grok-4.7',
+						'grok' === $active_id
+					); ?>
+				</div>
+
+				<!-- Panel: OpenRouter -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'openrouter' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-openrouter"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-openrouter">
+					<?php self::render_compatible_card(
+						$settings,
+						'openrouter',
+						__( 'OpenRouter', 'beplus-ai-image-alt-text-generator' ),
+						__( 'Pick a vision model that answers directly, such as google/gemini-2.5-flash or openai/gpt-4o-mini. Skip slugs with thinking, reasoner, or medium.', 'beplus-ai-image-alt-text-generator' ),
+						'https://openrouter.ai/api/v1',
+						'e.g. google/gemini-2.5-flash',
+						'openrouter' === $active_id
+					); ?>
+				</div>
+
+				<!-- Panel: Custom -->
+				<div class="beplus-provider-tabs__panel<?php echo ( 'custom' === $default_tab ) ? ' is-active' : ''; ?>"
+					id="beplus-provider-panel-custom"
+					role="tabpanel"
+					aria-labelledby="beplus-provider-tab-custom">
+					<?php self::render_custom_card( $settings, 'custom' === $active_id ); ?>
+				</div>
+
+			</div><!-- /.beplus-provider-tabs__panels -->
+		</div><!-- /.beplus-provider-tabs -->
+
+		<div class="beplus-model-advice">
+			<div class="beplus-model-advice__head">
+				<?php echo beplus_ai_image_alt_text_generator_icon( 'lightbulb' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<h3 class="beplus-model-advice__title"><?php esc_html_e( 'Choose AI Model - Advice', 'beplus-ai-image-alt-text-generator' ); ?></h3>
+			</div>
+			<p class="beplus-model-advice__desc"><?php esc_html_e( 'Alt text is one short sentence. The model only needs to describe what it sees - not reason, plan or explain. Pick fast, direct vision models and avoid anything labelled thinking, reasoner or pro.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+			<div class="beplus-model-advice__tips">
+				<div class="beplus-model-tip">
+					<span class="beplus-model-tip__icon beplus-model-tip__icon--good" aria-hidden="true">✓</span>
+					<div>
+						<strong><?php esc_html_e( 'Good choices', 'beplus-ai-image-alt-text-generator' ); ?></strong>
+						<p><?php esc_html_e( 'Gemini: gemini-flash-lite-latest, gemini-3.5-flash-lite, gemini-3.5-flash-preview...', 'beplus-ai-image-alt-text-generator' ); ?></p>
+						<p><?php esc_html_e( 'OpenAI: gpt-4o-mini, gpt-4.1-mini...', 'beplus-ai-image-alt-text-generator' ); ?></p>
+						<p><?php esc_html_e( 'Anthropic: claude-3.5-haiku, claude-haiku-4.5...', 'beplus-ai-image-alt-text-generator' ); ?></p>
+						<p><?php esc_html_e( 'OpenRouter: google/gemini-3.6-flash, openai/gpt-4o-mini...', 'beplus-ai-image-alt-text-generator' ); ?></p>
+					</div>
+				</div>
+				<div class="beplus-model-tip">
+					<span class="beplus-model-tip__icon beplus-model-tip__icon--bad" aria-hidden="true">✗</span>
+					<div>
+						<strong><?php esc_html_e( 'Avoid', 'beplus-ai-image-alt-text-generator' ); ?></strong>
+						<p><?php esc_html_e( 'Models with thinking, reasoner, medium, pro, o1, o3 in the name — they spend the token budget on hidden reasoning and return an empty answer.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+					</div>
+				</div>
+				<div class="beplus-model-tip">
+					<span class="beplus-model-tip__icon beplus-model-tip__icon--info" aria-hidden="true">i</span>
+					<div>
+						<strong><?php esc_html_e( 'Max Output Tokens', 'beplus-ai-image-alt-text-generator' ); ?></strong>
+						<p><?php esc_html_e( 'A description needs ~60 tokens. Raising this setting does not fix a thinking model — it just gives it more room to reason silently.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+					</div>
+				</div>
 			</div>
 		</div>
 		<?php
@@ -182,38 +236,47 @@ class ApiProvidersTab {
 	 * Render a password input for an API key without putting the saved secret in
 	 * the HTML.
 	 *
-	 * `type="password"` only hides the value on screen; the value attribute still
-	 * ships the key to anyone who opens the page source. The field is left empty
-	 * and a placeholder reports whether a key is stored, so saving the form without
-	 * retyping it keeps the existing value.
-	 *
 	 * @param string $opt_key  Option name.
 	 * @param string $field_id Field id, also the setting key.
 	 * @param string $current  Currently stored key (used only to pick the hint).
 	 * @return void
 	 */
 	private static function render_key_input( string $opt_key, string $field_id, string $current ): void {
-		$has_key = '' !== trim( $current );
+		$has_key   = '' !== trim( $current );
+		$clear_key = $field_id . '_clear';
 		?>
-		<input type="password"
-			name="<?php echo esc_attr( $opt_key ); ?>[<?php echo esc_attr( $field_id ); ?>]"
-			id="<?php echo esc_attr( $field_id ); ?>"
-			value=""
-			class="regular-text"
-			autocomplete="new-password"
-			placeholder="<?php echo $has_key ? esc_attr__( '•••••••• key saved', 'beplus-ai-image-alt-text-generator' ) : esc_attr__( 'Paste the key here', 'beplus-ai-image-alt-text-generator' ); ?>">
+		<div class="beplus-key-input-wrap">
+			<input type="password"
+				name="<?php echo esc_attr( $opt_key ); ?>[<?php echo esc_attr( $field_id ); ?>]"
+				id="<?php echo esc_attr( $field_id ); ?>"
+				value=""
+				class="regular-text"
+				autocomplete="new-password"
+				placeholder="<?php echo $has_key ? esc_attr__( '•••••••• key saved', 'beplus-ai-image-alt-text-generator' ) : esc_attr__( 'Paste the key here', 'beplus-ai-image-alt-text-generator' ); ?>">
+			<?php if ( $has_key ) : ?>
+				<input type="hidden"
+					name="<?php echo esc_attr( $opt_key ); ?>[<?php echo esc_attr( $clear_key ); ?>]"
+					id="<?php echo esc_attr( $clear_key ); ?>"
+					value="0">
+				<button type="button"
+					class="button beplus-remove-key-btn"
+					data-field="<?php echo esc_attr( $field_id ); ?>"
+					data-clear="<?php echo esc_attr( $clear_key ); ?>"
+					data-confirm="<?php esc_attr_e( 'Remove this API key? This cannot be undone without re-entering the key.', 'beplus-ai-image-alt-text-generator' ); ?>">
+					<?php esc_html_e( 'Remove key', 'beplus-ai-image-alt-text-generator' ); ?>
+				</button>
+			<?php endif; ?>
+		</div>
 		<?php if ( $has_key ) : ?>
-			<p class="description"><?php esc_html_e( 'A key is already saved. Leave this field empty to keep it.', 'beplus-ai-image-alt-text-generator' ); ?></p>
+			<p class="description beplus-key-saved-hint" id="<?php echo esc_attr( $field_id ); ?>-hint">
+				<?php esc_html_e( 'A key is already saved. Leave this field empty to keep it.', 'beplus-ai-image-alt-text-generator' ); ?>
+			</p>
 		<?php endif; ?>
 		<?php
 	}
 
 	/**
-	 * Card: the bundled free provider.
-	 *
-	 * Deliberately has no key field, no model picker and no "Test connection"
-	 * button: there is nothing for the user to configure, and nothing that names the
-	 * upstream vendor (D-039).
+	 * Card content: the bundled free provider.
 	 *
 	 * @param array<string, mixed> $settings  Settings.
 	 * @param bool                 $is_active Whether this provider is active.
@@ -221,7 +284,7 @@ class ApiProvidersTab {
 	 */
 	private static function render_beplus_free_card( array $settings, bool $is_active ): void {
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-beplus_free">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Beplus Vision (Free)', 'beplus-ai-image-alt-text-generator' ); ?></h2>
@@ -240,7 +303,7 @@ class ApiProvidersTab {
 	}
 
 	/**
-	 * Card 1: which provider is active.
+	 * Card content: which provider is active.
 	 *
 	 * @param array<string, mixed> $settings Settings.
 	 * @return void
@@ -248,10 +311,8 @@ class ApiProvidersTab {
 	private static function render_active_provider_card( array $settings ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
 
-		// Custom is listed first in the dropdown for the same reason its card is
-		// second on the page: it is the alternative to every first-party entry.
 		$options = array(
-			'beplus_free' => __( 'Beplus Vision (Free — no key needed)', 'beplus-ai-image-alt-text-generator' ),
+			'beplus_free' => __( 'Beplus Vision (Free)', 'beplus-ai-image-alt-text-generator' ),
 			'gemini'      => __( 'Google Gemini (Recommended - Ultra Fast)', 'beplus-ai-image-alt-text-generator' ),
 			'openai'      => __( 'OpenAI (GPT-4o / GPT-4o-mini)', 'beplus-ai-image-alt-text-generator' ),
 			'anthropic'   => __( 'Anthropic Claude (3.5 Sonnet / Haiku)', 'beplus-ai-image-alt-text-generator' ),
@@ -262,7 +323,7 @@ class ApiProvidersTab {
 			'custom'      => __( 'Custom Provider (OpenAI-compatible endpoint)', 'beplus-ai-image-alt-text-generator' ),
 		);
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-active-provider">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Active Provider', 'beplus-ai-image-alt-text-generator' ); ?></h2>
@@ -282,8 +343,7 @@ class ApiProvidersTab {
 								</option>
 							<?php endforeach; ?>
 						</select>
-						<?php self::render_model_note(); ?>
-					</td>
+						</td>
 				</tr>
 			</table>
 		</div>
@@ -291,16 +351,16 @@ class ApiProvidersTab {
 	}
 
 	/**
-	 * Card 2: the user-defined OpenAI-compatible endpoint.
+	 * Card content: the user-defined OpenAI-compatible endpoint.
 	 *
-	 * @param array<string, mixed> $settings Settings.
+	 * @param array<string, mixed> $settings  Settings.
 	 * @param bool                 $is_active Whether this provider is active.
 	 * @return void
 	 */
 	private static function render_custom_card( array $settings, bool $is_active ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-custom">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Custom Provider', 'beplus-ai-image-alt-text-generator' ); ?></h2>
@@ -361,7 +421,7 @@ class ApiProvidersTab {
 	private static function render_gemini_card( array $settings, bool $is_active ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-gemini">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Google Gemini', 'beplus-ai-image-alt-text-generator' ); ?></h2>
@@ -405,7 +465,7 @@ class ApiProvidersTab {
 	private static function render_openai_card( array $settings, bool $is_active ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-openai">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'OpenAI', 'beplus-ai-image-alt-text-generator' ); ?></h2>
@@ -449,7 +509,7 @@ class ApiProvidersTab {
 	private static function render_anthropic_card( array $settings, bool $is_active ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-anthropic">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Anthropic Claude', 'beplus-ai-image-alt-text-generator' ); ?></h2>
@@ -498,7 +558,7 @@ class ApiProvidersTab {
 	private static function render_commandcode_card( array $settings, bool $is_active ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-commandcode">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php esc_html_e( 'Command Code', 'beplus-ai-image-alt-text-generator' ); ?></h2>
@@ -544,9 +604,6 @@ class ApiProvidersTab {
 	/**
 	 * Row with the bundled model dropdown, manual fallback and toggle link.
 	 *
-	 * The select is populated server-side from `ModelCatalog`, so nothing is
-	 * fetched at render time. Manual entry stays available on every card.
-	 *
 	 * @param array<string, mixed> $settings    Settings.
 	 * @param string               $provider_id Provider id.
 	 * @param string               $label       Row label.
@@ -559,8 +616,6 @@ class ApiProvidersTab {
 		$models  = ModelCatalog::for_provider( $provider_id, $current );
 		$known   = isset( $models[ $current ] ) && false === strpos( (string) $models[ $current ], '(current)' );
 
-		// A stored id that is not in the bundled list opens in manual mode, so the
-		// user sees the real value instead of a dropdown that silently reshuffles.
 		$manual_hidden = $known ? ' style="display:none;"' : '';
 		$select_hidden = $known ? '' : ' style="display:none;"';
 		?>
@@ -604,29 +659,9 @@ class ApiProvidersTab {
 	}
 
 	/**
-	 * Guidance for picking a model this plugin can read.
-	 *
-	 * @return void
-	 */
-	private static function render_model_note(): void {
-		?>
-		<div class="beplus-model-note">
-			<p><?php esc_html_e( 'Use a vision model that writes the answer straight into the response. Alt text is one short sentence. Thinking models spend the budget on hidden reasoning and come back empty.', 'beplus-ai-image-alt-text-generator' ); ?></p>
-			<ul>
-				<li><?php esc_html_e( 'The model list ships with the plugin and is refreshed in each update.', 'beplus-ai-image-alt-text-generator' ); ?></li>
-				<li><?php esc_html_e( 'Skip names with thinking, reasoner, medium, pro, o1, or o3. Raising Max Output Tokens does not fix those.', 'beplus-ai-image-alt-text-generator' ); ?></li>
-			</ul>
-		</div>
-		<?php
-	}
-
-	/**
 	 * Connected / Not connected pill plus the Active badge.
 	 *
-	 * The Active badge is the last element, so it sits on the right edge of the
-	 * card header next to the connection pill.
-	 *
-	 * @param bool $connected Whether a key (or, for Custom, a base URL) is saved.
+	 * @param bool $connected Whether a key (or base URL) is saved.
 	 * @param bool $is_active Whether this provider is the active one.
 	 * @return void
 	 */
@@ -656,19 +691,19 @@ class ApiProvidersTab {
 	/**
 	 * Card for a fixed OpenAI-compatible provider.
 	 *
-	 * @param array<string, mixed> $settings         Settings.
-	 * @param string               $id               Provider id.
-	 * @param string               $title            Card title.
-	 * @param string               $description      Card description.
-	 * @param string               $base_placeholder Base URL placeholder.
+	 * @param array<string, mixed> $settings          Settings.
+	 * @param string               $id                Provider id.
+	 * @param string               $title             Card title.
+	 * @param string               $description       Card description.
+	 * @param string               $base_placeholder  Base URL placeholder.
 	 * @param string               $model_placeholder Model placeholder.
-	 * @param bool                 $is_active        Whether this provider is active.
+	 * @param bool                 $is_active         Whether this provider is active.
 	 * @return void
 	 */
 	private static function render_compatible_card( array $settings, string $id, string $title, string $description, string $base_placeholder, string $model_placeholder, bool $is_active ): void {
 		$opt_key = SettingsRegistry::OPTION_KEY;
 		?>
-		<div class="beplus-alt-settings__card" id="beplus-card-<?php echo esc_attr( $id ); ?>">
+		<div class="beplus-alt-settings__card">
 			<div class="beplus-alt-settings__card-header">
 				<div class="beplus-alt-settings__card-heading">
 					<h2 class="beplus-alt-settings__card-title"><?php echo esc_html( $title ); ?></h2>

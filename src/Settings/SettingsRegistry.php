@@ -190,6 +190,16 @@ class SettingsRegistry extends AbstractModule {
 		}
 
 		// Providers Tab.
+		// Clear flags: a `{key}_clear = 1` submission wipes the stored key.
+		// The flag is set by the "Remove key" button in the UI.
+		$clearable_keys = array( 'gemini_api_key', 'openai_api_key', 'anthropic_api_key', 'commandcode_api_key', 'deepseek_api_key', 'grok_api_key', 'openrouter_api_key', 'custom_api_key' );
+		foreach ( $clearable_keys as $key ) {
+			$clear_flag = $key . '_clear';
+			if ( ! empty( $input[ $clear_flag ] ) && '1' === (string) $input[ $clear_flag ] ) {
+				$sanitized[ $key ] = '';
+			}
+		}
+
 		if ( isset( $input['active_provider'] ) ) {
 			$valid_providers = array( 'beplus_free', 'gemini', 'openai', 'anthropic', 'commandcode', 'deepseek', 'grok', 'openrouter', 'custom' );
 			$sanitized['active_provider'] = in_array( $input['active_provider'], $valid_providers, true )
