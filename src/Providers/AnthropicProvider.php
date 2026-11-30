@@ -29,7 +29,7 @@ class AnthropicProvider extends AbstractProvider {
 	 * {@inheritDoc}
 	 */
 	public function get_name(): string {
-		return __( 'Anthropic Claude (3.5 Sonnet / Haiku)', 'beplus-ai-image-alt-text-generator' );
+		return __( 'Anthropic Claude', 'beplus-ai-image-alt-text-generator' );
 	}
 
 	/**

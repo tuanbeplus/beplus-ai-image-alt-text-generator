@@ -29,7 +29,7 @@ class OpenAIProvider extends AbstractProvider {
 	 * {@inheritDoc}
 	 */
 	public function get_name(): string {
-		return __( 'OpenAI Vision (GPT-4o / GPT-4o-mini)', 'beplus-ai-image-alt-text-generator' );
+		return __( 'OpenAI', 'beplus-ai-image-alt-text-generator' );
 	}
 
 	/**

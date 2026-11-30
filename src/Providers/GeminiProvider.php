@@ -69,7 +69,7 @@ class GeminiProvider extends AbstractProvider {
 	 * {@inheritDoc}
 	 */
 	public function get_name(): string {
-		return __( 'Google Gemini Vision', 'beplus-ai-image-alt-text-generator' );
+		return __( 'Google Gemini', 'beplus-ai-image-alt-text-generator' );
 	}
 
 	/**
