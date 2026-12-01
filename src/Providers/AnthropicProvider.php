@@ -61,7 +61,7 @@ class AnthropicProvider extends AbstractProvider {
 		}
 
 		$key  = $this->get_api_key();
-		$url  = 'https://api.anthropic.com/v1/messages';
+		$url  = 'https://api.anthropic.com/v1/messages'; // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 		$body = array(
 			'model'      => 'claude-3-haiku-20240307',
 			'messages'   => array(
@@ -166,7 +166,7 @@ class AnthropicProvider extends AbstractProvider {
 			'anthropic-version' => '2023-06-01',
 		);
 
-		$response = $this->post_json( 'https://api.anthropic.com/v1/messages', $headers, $body, 40 );
+		$response = $this->post_json( 'https://api.anthropic.com/v1/messages', $headers, $body, 40 ); // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 
 		if ( ! $response['success'] ) {
 			return array(

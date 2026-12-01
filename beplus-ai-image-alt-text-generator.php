@@ -73,20 +73,6 @@ function beplus_ai_image_alt_text_generator_boot(): \BeplusAiImageAltTextGenerat
 
 add_action( 'plugins_loaded', 'beplus_ai_image_alt_text_generator_init' );
 
-/**
- * Load plugin textdomain.
- *
- * @return void
- */
-function beplus_ai_image_alt_text_generator_load_textdomain(): void {
-	load_plugin_textdomain(
-		'beplus-ai-image-alt-text-generator',
-		false,
-		dirname( BEPLUS_AI_IMAGE_ALT_TEXT_GENERATOR_PLUGIN_BASENAME ) . '/languages'
-	);
-}
-
-add_action( 'init', 'beplus_ai_image_alt_text_generator_load_textdomain' );
 
 /**
  * Init callback on plugins_loaded.

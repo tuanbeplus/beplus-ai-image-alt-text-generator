@@ -36,7 +36,7 @@ class GrokProvider extends OpenAICompatibleProvider {
 	 * {@inheritDoc}
 	 */
 	protected function get_default_base_url(): string {
-		return 'https://api.x.ai/v1';
+		return 'https://api.x.ai/v1'; // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 	}
 
 	/**

@@ -61,7 +61,7 @@ class OpenAIProvider extends AbstractProvider {
 		}
 
 		$key  = $this->get_api_key();
-		$url  = 'https://api.openai.com/v1/chat/completions';
+		$url  = 'https://api.openai.com/v1/chat/completions'; // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 		$body = array(
 			'model'       => 'gpt-4o-mini',
 			'messages'    => array(
@@ -164,7 +164,7 @@ class OpenAIProvider extends AbstractProvider {
 		);
 
 		$headers  = array( 'Authorization' => 'Bearer ' . $key );
-		$response = $this->post_json( 'https://api.openai.com/v1/chat/completions', $headers, $body, 40 );
+		$response = $this->post_json( 'https://api.openai.com/v1/chat/completions', $headers, $body, 40 ); // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 
 		if ( ! $response['success'] ) {
 			return array(

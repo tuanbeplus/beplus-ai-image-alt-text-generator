@@ -35,7 +35,7 @@ class GeminiProvider extends AbstractProvider {
 	 * @return string
 	 */
 	protected function api_root(): string {
-		return 'https://generativelanguage.googleapis.com/v1beta';
+		return 'https://generativelanguage.googleapis.com/v1beta'; // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 	}
 
 	/**
@@ -59,7 +59,7 @@ class GeminiProvider extends AbstractProvider {
 	 */
 	protected function generate_url( string $clean_model, string $version = 'v1beta' ): string {
 		return sprintf(
-			'https://generativelanguage.googleapis.com/%s/models/%s:generateContent',
+			'https://generativelanguage.googleapis.com/%s/models/%s:generateContent', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 			$version,
 			rawurlencode( $clean_model )
 		);

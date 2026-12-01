@@ -101,24 +101,24 @@ class ModelController extends \WP_REST_Controller {
 		} elseif ( 'commandcode' === $provider_id ) {
 			$provider_name = 'Command Code';
 			if ( '' === $base_url ) {
-				$base_url = 'https://api.commandcode.ai/provider/v1';
+				$base_url = 'https://api.commandcode.ai/provider/v1'; // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 			}
 			$models = $this->fetch_openai_compatible_models( $base_url, $api_key, $provider_name );
 		} elseif ( in_array( $provider_id, array( 'deepseek', 'grok', 'openrouter' ), true ) ) {
 			$presets = array(
 				'deepseek'   => array(
 					'name'     => 'DeepSeek',
-					'base_url' => 'https://api.deepseek.com',
+					'base_url' => 'https://api.deepseek.com', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 					'fallback' => array( 'deepseek-flash', 'deepseek-v4-pro' ),
 				),
 				'grok'       => array(
 					'name'     => 'Grok',
-					'base_url' => 'https://api.x.ai/v1',
+					'base_url' => 'https://api.x.ai/v1', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 					'fallback' => array( 'grok-4.7', 'grok-4.6' ),
 				),
 				'openrouter' => array(
 					'name'     => 'OpenRouter',
-					'base_url' => 'https://openrouter.ai/api/v1',
+					'base_url' => 'https://openrouter.ai/api/v1', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 					'fallback' => array( 'google/gemini-2.5-flash', 'openai/gpt-4o-mini' ),
 				),
 			);
@@ -356,7 +356,7 @@ class ModelController extends \WP_REST_Controller {
 		if ( ! empty( $api_key ) ) {
 			// Query v1beta endpoint first.
 			$url = sprintf(
-				'https://generativelanguage.googleapis.com/v1beta/models?key=%s',
+				'https://generativelanguage.googleapis.com/v1beta/models?key=%s', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 				rawurlencode( $api_key )
 			);
 
@@ -365,7 +365,7 @@ class ModelController extends \WP_REST_Controller {
 			// If 404 on v1beta, try v1.
 			if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
 				$url_v1   = sprintf(
-					'https://generativelanguage.googleapis.com/v1/models?key=%s',
+					'https://generativelanguage.googleapis.com/v1/models?key=%s', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 					rawurlencode( $api_key )
 				);
 				$response = wp_remote_get( $url_v1, array( 'timeout' => 15 ) );
@@ -461,7 +461,7 @@ class ModelController extends \WP_REST_Controller {
 
 		if ( ! empty( $api_key ) ) {
 			$response = wp_remote_get(
-				'https://api.openai.com/v1/models',
+				'https://api.openai.com/v1/models', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 				array(
 					'headers' => array( 'Authorization' => 'Bearer ' . $api_key ),
 					'timeout' => 15,

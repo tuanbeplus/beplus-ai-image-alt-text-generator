@@ -147,7 +147,7 @@ class ApiProvidersTab {
 						'deepseek',
 						__( 'DeepSeek', 'beplus-ai-image-alt-text-generator' ),
 						__( 'Vision works on deepseek-v4-flash. Thinking models return an empty answer; deepseek-v4-pro does not accept images.', 'beplus-ai-image-alt-text-generator' ),
-						'https://api.deepseek.com',
+						'https://api.deepseek.com', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 						'e.g. deepseek-v4-flash',
 						'deepseek' === $active_id
 					); ?>
@@ -163,7 +163,7 @@ class ApiProvidersTab {
 						'grok',
 						__( 'Grok (xAI)', 'beplus-ai-image-alt-text-generator' ),
 						__( 'grok-4.7 accepts images, but reasoning often cannot be turned off, so expect empty answers. Prefer Gemini Flash-Lite or GPT-4o-mini.', 'beplus-ai-image-alt-text-generator' ),
-						'https://api.x.ai/v1',
+						'https://api.x.ai/v1', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 						'e.g. grok-4.7',
 						'grok' === $active_id
 					); ?>
@@ -179,7 +179,7 @@ class ApiProvidersTab {
 						'openrouter',
 						__( 'OpenRouter', 'beplus-ai-image-alt-text-generator' ),
 						__( 'Pick a vision model that answers directly, such as google/gemini-2.5-flash or openai/gpt-4o-mini. Skip slugs with thinking, reasoner, or medium.', 'beplus-ai-image-alt-text-generator' ),
-						'https://openrouter.ai/api/v1',
+						'https://openrouter.ai/api/v1', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 						'e.g. google/gemini-2.5-flash',
 						'openrouter' === $active_id
 					); ?>
