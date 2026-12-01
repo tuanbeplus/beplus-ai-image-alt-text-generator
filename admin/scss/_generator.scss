@@ -702,22 +702,36 @@
 		// "Generate All" is the only primary button in this bar. Its dashicon
 		// inherits `color: inherit` from the icon base, which resolves to the
 		// admin body colour instead of the button's white label — the glyph all
-		// but disappears on the dark blue. Pin it to #fff in every state.
+		// but disappears on the dark blue. Pin it to #fff only while the button
+		// is actually painted dark blue, so `:not(:disabled)` covers rest,
+		// hover, focus, focus-visible and active in one rule.
+		// Disabled is deliberately excluded: core repaints the disabled primary
+		// button `#e2e2e2` with an `#8a8a8a` label, so a forced white glyph
+		// lands at 1.30:1 and effectively vanishes.
 		// Scoped to the id: #btn-generate-selected is a plain `.button` and must
 		// keep its default icon colour.
-		#btn-generate-all {
+		#btn-generate-all:not(:disabled) {
 			.dashicons.beplus-icon,
 			.dashicons.beplus-icon::before {
 				color: #fff;
 			}
+		}
 
-			&:hover,
-			&:focus,
-			&:disabled {
-				.dashicons.beplus-icon,
-				.dashicons.beplus-icon::before {
-					color: #fff;
-				}
+		// Both buttons in this bar lose their fill when disabled (core paints the
+		// secondary one transparent, the primary one #e2e2e2) and their label
+		// drops to #8a8a8a. Dashicons default to the theme blue, which then reads
+		// as a live control next to a grey label — and on the primary button a
+		// forced #fff disappears entirely. `inherit` hands the glyph the button's
+		// own label colour. `currentColor` cannot be used here: on the `color`
+		// property itself it is a self-reference, and Chrome keeps the previous
+		// value instead of inheriting.
+		#btn-generate-all:disabled,
+		#btn-generate-all[disabled],
+		#btn-generate-selected:disabled,
+		#btn-generate-selected[disabled] {
+			.dashicons.beplus-icon,
+			.dashicons.beplus-icon::before {
+				color: inherit;
 			}
 		}
 	}
