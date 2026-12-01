@@ -79,7 +79,106 @@ Yes. The search box matches the attachment title, the uploaded file name, the ti
 Generation runs in the admin tab in small, time-boxed requests: each request handles as many images as it can in about 15 seconds (always at least one) and hands the rest back, so no single request hits a PHP or proxy timeout. **Generate All** works through every image matching the current filter. Keep the **Show** filter on **Missing alt text only**: generated images leave the list, so if the tab is closed or the run is interrupted you can reload the page and simply press **Generate All** again to continue with what is left. A 7,000-image library can take hours — start it and leave the tab open. Do not run the same batch in two tabs at once.
 
 = Does it work on local development sites like Local by Flywheel? =
-Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Image Encoding** option in Settings. The image bytes are sent directly to the Vision API securely. On non-production sites the Bulk Generator also shows a **Clear alt text matching this filter** button so you can re-run tests; it snapshots first and only deletes attachment alt text.
+Yes! When direct public URLs are not accessible by external APIs, enable the **Base64 Direct Image Stream** option in Settings. The image bytes are sent directly to the Vision API securely. On non-production sites the Bulk Generator also shows a **Clear alt text matching this filter** button so you can re-run tests; it snapshots first and only deletes attachment alt text.
+
+= Which external services receive my images? =
+
+Only the AI vision provider you select, and only when you ask it to generate: see **External services** below for every endpoint, the exact data that leaves your site, and the terms and privacy policy of each service.
+
+== External services ==
+
+This plugin does not collect analytics, telemetry or site data for itself. It sends an image to a third-party AI vision service only when a generation actually runs:
+
+* you press **Generate Alt** for one image, **Generate alt text** in the media modal or on the attachment edit screen, or **Generate All** in the Bulk Generator; or
+* a new image is uploaded while **Auto-Generate on Upload** is enabled. That setting is off by default, so uploading an image never spends a vision call unless you turn it on.
+
+No other background request carries an image. **Test connection** in Settings → API Providers sends no image: it reads the provider's model list where the provider publishes one, otherwise it sends a one-word text prompt.
+
+What every generation request contains: the image itself, and the text prompt. By default the image is sent as encoded image bytes, because **Base64 Direct Image Stream** is on out of the box; turn it off and the plugin sends the public image URL from your Media Library instead, which reveals your site address and uploads path. A site on localhost or a `.local` domain always sends the bytes. Gemini and Claude always receive the encoded bytes. The prompt contains the image's context, which may include the item or product title, its category path, product attributes, the image role (featured, gallery, category banner, page hero), the file name, and, when the Site Brand preset is used, your site name and language. Your API key travels in the request header. The response is the alt text, which is stored in your own database.
+
+= Beplus Vision (Free) =
+
+* **Service:** the default provider. A Beplus-operated gateway that routes each request to a free-tier vision model. It needs no account and no key from you; the plugin ships a restricted credential that only reaches free-tier models.
+* **Endpoints:** `https://tuan-9router.beplus-agency.cloud/v1/chat/completions` for generation, `https://tuan-9router.beplus-agency.cloud/v1/models` for the model capability check.
+* **When it is called:** every generation while Beplus Vision (Free) is the active provider, and only under the conditions listed above. Its **Test connection** button sends no request at all: it only reports how many free models are still available today.
+* **What is sent:** the image and the prompt described above, plus the bundled credential.
+* **Free-tier limits:** each free model has a daily allowance. When a model's allowance is spent, the plugin parks that model until the next daily reset and moves to the next one. When every free model is parked, the free provider stops for the rest of the day. This does not stop you generating: add your own key for Gemini, OpenAI, Anthropic, Command Code, DeepSeek, Grok or OpenRouter in Settings → API Providers and select that provider, and generation keeps working.
+* **Terms:** https://beplusthemes.com/terms-of-service/
+* **Privacy:** https://beplusthemes.com/privacy-policy/
+
+= Google Gemini =
+
+* **Service:** Google's Gemini API, used when you select it and enter your own Google AI Studio key.
+* **Endpoints:** `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` for generation and for the connection test (falling back to the `v1` path when `v1beta` answers 404), and `https://generativelanguage.googleapis.com/v1beta/models` when the model list is refreshed.
+* **When it is called:** each generation while Gemini is the active provider, plus the connection test.
+* **What is sent:** the encoded image bytes (Gemini always receives the image inline), the prompt, and your key in a request header. The connection test sends a short text prompt and no image.
+* **Terms:** https://ai.google.dev/gemini-api/terms
+* **Privacy:** https://policies.google.com/privacy
+
+= OpenAI =
+
+* **Service:** the OpenAI API, used when you select it and enter your own key.
+* **Endpoints:** `https://api.openai.com/v1/chat/completions` for generation and for the connection test, `https://api.openai.com/v1/models` when the model list is refreshed.
+* **When it is called:** each generation while OpenAI is the active provider, plus the connection test.
+* **What is sent:** a chat request with the prompt and either the image URL or encoded image bytes, and your key in a request header. The connection test sends a short text prompt and no image.
+* **Terms:** https://openai.com/policies/terms-of-use/
+* **Privacy:** https://openai.com/policies/privacy-policy/
+
+= Anthropic Claude =
+
+* **Service:** the Anthropic Messages API, used when you select it and enter your own key.
+* **Endpoint:** `https://api.anthropic.com/v1/messages`
+* **When it is called:** each generation while Anthropic is the active provider, plus the connection test.
+* **What is sent:** the prompt, the encoded image bytes (Claude always receives the image inline), and your key in a request header. The connection test sends a short text prompt and no image.
+* **Terms:** https://www.anthropic.com/legal/commercial-terms
+* **Privacy:** https://www.anthropic.com/legal/privacy
+
+= Command Code =
+
+* **Service:** the Command Code provider API, an OpenAI-compatible gateway to Claude, GPT, Gemini and open models, used when you select it and enter your own key.
+* **Endpoints:** `https://api.commandcode.ai/provider/v1/chat/completions` for generation, `https://api.commandcode.ai/provider/v1/models` for the connection test.
+* **When it is called:** each generation while Command Code is the active provider, plus the connection test.
+* **What is sent:** the prompt, the image URL or encoded image bytes, and your key in a request header. Command Code forwards the request to the model vendor behind the model you picked.
+* **Terms:** https://commandcode.ai/terms
+* **Privacy:** https://commandcode.ai/privacy
+
+= DeepSeek =
+
+* **Service:** the DeepSeek API, used when you select it and enter your own key.
+* **Endpoints:** `https://api.deepseek.com/chat/completions` for generation, `https://api.deepseek.com/models` for the connection test.
+* **When it is called:** each generation while DeepSeek is the active provider, plus the connection test.
+* **What is sent:** the prompt, the image URL or encoded image bytes, and your key in a request header.
+* **Terms:** https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html
+* **Privacy:** https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html
+
+= Grok (xAI) =
+
+* **Service:** the xAI API, used when you select it and enter your own key.
+* **Endpoints:** `https://api.x.ai/v1/chat/completions` for generation, `https://api.x.ai/v1/models` for the connection test.
+* **When it is called:** each generation while Grok is the active provider, plus the connection test.
+* **What is sent:** the prompt, the image URL or encoded image bytes, and your key in a request header.
+* **Terms:** https://x.ai/legal/terms-of-service-enterprise
+* **Privacy:** https://x.ai/legal/privacy-policy
+
+= OpenRouter =
+
+* **Service:** the OpenRouter gateway, used when you select it and enter your own key.
+* **Endpoints:** `https://openrouter.ai/api/v1/chat/completions` for generation, `https://openrouter.ai/api/v1/models` for the connection test.
+* **When it is called:** each generation while OpenRouter is the active provider, plus the connection test.
+* **What is sent:** the prompt, the image URL or encoded image bytes, and your key in a request header. OpenRouter also receives your site address and this plugin's name in the `HTTP-Referer` and `X-Title` attribution headers. OpenRouter forwards the request to the model vendor behind the model you picked.
+* **Terms:** https://openrouter.ai/terms
+* **Privacy:** https://openrouter.ai/privacy
+
+= Custom Provider =
+
+* **Service:** whatever OpenAI-compatible endpoint you enter yourself in Settings → API Providers. This plugin does not define or operate it, so it has no terms or privacy policy of its own here; the agreement is between you and that endpoint's operator.
+* **Endpoint:** the base URL you saved.
+* **When it is called:** each generation while Custom Provider is the active provider, plus the connection test.
+* **What is sent:** the prompt, the image URL or encoded image bytes, and your key in a request header.
+
+= Model capability check =
+
+For OpenAI-compatible providers, the plugin reads the provider's model list (`GET {base URL}/models`) to confirm a model can actually read images, and caches the answer for one hour. That request carries no image and no prompt: only your key, as required to read the list. A provider that publishes nothing is not blocked; the plugin then relies on the model's own reply.
 
 == Changelog ==
 

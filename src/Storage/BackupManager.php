@@ -187,7 +187,7 @@ class BackupManager {
 	 * Restore a backup snapshot (Rollback).
 	 *
 	 * @param string $backup_id Backup ID.
-	 * @return array{success: bool, restored: int, error?: string}
+	 * @return array{success: bool, restored: int, pre_restore_id?: string, error?: string}
 	 */
 	public static function restore_backup( string $backup_id ): array {
 		$backup_dir = self::get_backup_dir();
@@ -212,6 +212,34 @@ class BackupManager {
 			);
 		}
 
+		// Snapshot the current values before overwriting them, so a rollback can be
+		// undone. The same order as MediaController::snapshot() before a generate run.
+		$pre_restore_ids = array_filter( array_map( 'intval', array_keys( $data['items'] ) ) );
+
+		if ( empty( $pre_restore_ids ) ) {
+			return array(
+				'success'  => false,
+				'restored' => 0,
+				'error'    => 'The backup contains no attachment IDs.',
+			);
+		}
+
+		$pre_restore = self::create_snapshot(
+			array_values( $pre_restore_ids ),
+			/* translators: %s: backup id being restored */
+			sprintf( __( 'Before restoring %s', 'beplus-ai-image-alt-text-generator' ), $backup_id )
+		);
+
+		// A rollback that cannot be undone must not happen at all.
+		if ( empty( $pre_restore['success'] ) ) {
+			return array(
+				'success'  => false,
+				'restored' => 0,
+				/* translators: %s: error returned while writing the snapshot */
+				'error'    => sprintf( __( 'Could not snapshot the current alt text before restoring, so nothing was changed. %s', 'beplus-ai-image-alt-text-generator' ), (string) ( $pre_restore['error'] ?? '' ) ),
+			);
+		}
+
 		$restored = 0;
 		foreach ( $data['items'] as $attachment_id => $old_alt ) {
 			$attachment_id = (int) $attachment_id;
@@ -226,8 +254,9 @@ class BackupManager {
 		do_action( HookManager::BACKUP_RESTORED, $backup_id, $restored );
 
 		return array(
-			'success'  => true,
-			'restored' => $restored,
+			'success'        => true,
+			'restored'       => $restored,
+			'pre_restore_id' => (string) ( $pre_restore['backup_id'] ?? '' ),
 		);
 	}
 

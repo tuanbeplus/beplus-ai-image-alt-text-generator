@@ -214,7 +214,21 @@ class MediaController extends \WP_REST_Controller {
 		}
 
 		$snapshot = BackupManager::create_snapshot( $ids, 'Alt text clear snapshot' );
-		$cleared  = MetaWriter::delete_alt_text_bulk( $ids );
+
+		// D-004: clearing alt text is not undoable without a snapshot.
+		if ( empty( $snapshot['success'] ) ) {
+			return rest_ensure_response(
+				array(
+					'success'    => false,
+					'cleared'    => 0,
+					'error_kind' => 'backup',
+					/* translators: %s: error returned while writing the snapshot */
+					'error'      => sprintf( __( 'Could not back up the current alt text, so nothing was cleared. %s', 'beplus-ai-image-alt-text-generator' ), (string) ( $snapshot['error'] ?? '' ) ),
+				)
+			);
+		}
+
+		$cleared = MetaWriter::delete_alt_text_bulk( $ids );
 
 		return rest_ensure_response(
 			array(

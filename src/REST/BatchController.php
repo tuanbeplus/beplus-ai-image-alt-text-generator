@@ -168,7 +168,23 @@ class BatchController extends \WP_REST_Controller {
 
 		if ( $is_first ) {
 			$snapshot_ids = $total_ids ? array_values( array_filter( array_map( 'absint', $total_ids ) ) ) : $attachment_ids;
-			BackupManager::create_snapshot( $snapshot_ids, 'Alt text generation snapshot' );
+			$snapshot     = BackupManager::create_snapshot( $snapshot_ids, 'Alt text generation snapshot' );
+
+			// D-004: a run that cannot be rolled back must not start. The browser
+			// releases its snapshot claim on a non-success response, so the next
+			// chunk asks again instead of writing without a backup.
+			if ( empty( $snapshot['success'] ) ) {
+				return rest_ensure_response(
+					array(
+						'success'    => false,
+						/* translators: %s: error returned while writing the snapshot */
+						'error'      => sprintf( __( 'Could not back up the current alt text, so nothing was generated. %s', 'beplus-ai-image-alt-text-generator' ), (string) ( $snapshot['error'] ?? '' ) ),
+						'error_kind' => 'backup',
+						'results'    => array(),
+						'remaining'  => array(),
+					)
+				);
+			}
 		}
 
 		// A bundled free provider whose models are all parked cannot serve a single
@@ -329,6 +345,22 @@ class BatchController extends \WP_REST_Controller {
 			return rest_ensure_response( array( 'success' => false, 'error' => 'Invalid attachment ID.' ) );
 		}
 
+		$snapshot = BackupManager::create_snapshot( array( $attachment_id ), 'Manual alt text edit snapshot' );
+
+		// D-004: no snapshot, no write. A failed save can always be typed again;
+		// a lost alt text without a backup cannot be recovered.
+		if ( empty( $snapshot['success'] ) ) {
+			return rest_ensure_response(
+				array(
+					'success'       => false,
+					/* translators: %s: error returned while writing the snapshot */
+					'error'         => sprintf( __( 'Could not back up the current alt text, so nothing was saved. %s', 'beplus-ai-image-alt-text-generator' ), (string) ( $snapshot['error'] ?? '' ) ),
+					'error_kind'    => 'backup',
+					'attachment_id' => $attachment_id,
+				)
+			);
+		}
+
 		$updated = MetaWriter::update_alt_text( $attachment_id, $alt_text );
 
 		return rest_ensure_response(
@@ -361,7 +393,21 @@ class BatchController extends \WP_REST_Controller {
 		}
 
 		if ( $ids_to_backup ) {
-			BackupManager::create_snapshot( $ids_to_backup, 'Manual alt text edit snapshot' );
+			$snapshot = BackupManager::create_snapshot( $ids_to_backup, 'Manual alt text edit snapshot' );
+
+			// D-004: no snapshot, no write. A failed save can always be typed again;
+			// a lost alt text without a backup cannot be recovered.
+			if ( empty( $snapshot['success'] ) ) {
+				return rest_ensure_response(
+					array(
+						'success'    => false,
+						/* translators: %s: error returned while writing the snapshot */
+						'error'      => sprintf( __( 'Could not back up the current alt text, so nothing was saved. %s', 'beplus-ai-image-alt-text-generator' ), (string) ( $snapshot['error'] ?? '' ) ),
+						'error_kind' => 'backup',
+						'applied'    => 0,
+					)
+				);
+			}
 		}
 
 		$applied = 0;

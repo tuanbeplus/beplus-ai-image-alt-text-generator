@@ -195,16 +195,16 @@
 					var $pill = $btn.closest( '.beplus-alt-settings__card' ).find( '.beplus-provider-pill' );
 
 					if ( response && response.success ) {
-						$status.html( '<span class="beplus-badge beplus-badge-success">' + response.message + '</span>' );
+						$status.html( '<span class="beplus-badge beplus-badge-success">' + esc( response.message ) + '</span>' );
 						$pill.removeClass( 'is-missing' ).addClass( 'is-ready' ).text( beplusAltText.i18n.connected );
 					} else {
 						var msg = ( response && response.message ) ? response.message : 'Connection failed.';
-						$status.html( '<span class="beplus-badge beplus-badge-danger">' + msg + '</span>' );
+						$status.html( '<span class="beplus-badge beplus-badge-danger">' + esc( msg ) + '</span>' );
 					}
 				} )
 				.fail( function ( jqXHR ) {
 					var err = ( jqXHR.responseJSON && jqXHR.responseJSON.message ) ? jqXHR.responseJSON.message : 'HTTP Error ' + jqXHR.status;
-					$status.html( '<span class="beplus-badge beplus-badge-danger">' + err + '</span>' );
+					$status.html( '<span class="beplus-badge beplus-badge-danger">' + esc( err ) + '</span>' );
 				} )
 				.always( function () {
 					$btn.prop( 'disabled', false );

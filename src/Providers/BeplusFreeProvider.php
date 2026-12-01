@@ -42,7 +42,7 @@ class BeplusFreeProvider extends OpenAICompatibleProvider {
 	/**
 	 * Gateway root.
 	 */
-	public const BASE_URL = 'https://tuan-9router.beplus-agency.cloud/v1';
+	public const BASE_URL = 'https://tuan-9router.beplus-agency.cloud/v1'; // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- direct integration is intentional; wp_ai_client_prompt() requires WP 7.0, plugin supports WP 6.0+.
 
 	/**
 	 * Output budget per request. An alt text is one short sentence; 300 is roughly

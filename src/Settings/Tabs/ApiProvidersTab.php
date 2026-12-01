@@ -591,6 +591,7 @@ class ApiProvidersTab {
 						<label for="commandcode_base_url"><?php esc_html_e( 'API Base URL', 'beplus-ai-image-alt-text-generator' ); ?></label>
 					</th>
 					<td>
+						<?php // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- placeholder text only; the settings screen makes no request to this host. ?>
 						<input type="url" name="<?php echo esc_attr( $opt_key ); ?>[commandcode_base_url]" id="commandcode_base_url" value="<?php echo esc_attr( $settings['commandcode_base_url'] ); ?>" class="regular-text" placeholder="https://api.commandcode.ai/provider/v1">
 						<p class="description"><?php esc_html_e( 'OpenAI-compatible root. The plugin calls {base}/chat/completions.', 'beplus-ai-image-alt-text-generator' ); ?></p>
 					</td>

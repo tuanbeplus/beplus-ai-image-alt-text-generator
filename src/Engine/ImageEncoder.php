@@ -919,6 +919,31 @@ class ImageEncoder {
 
 		$filename = basename( $file_path );
 
+		// A file this large cannot be a useful vision payload: base64 makes it a third
+		// larger before the request is even built, and the provider rejects it anyway.
+		// Refuse before reading the bytes into memory.
+		$max_source_bytes = 8 * MB_IN_BYTES;
+		$source_size      = filesize( $file_path );
+
+		if ( false !== $source_size && $source_size > $max_source_bytes ) {
+			return array(
+				'success'       => false,
+				'attachment_id' => $attachment_id,
+				'url'           => $url,
+				'mime_type'     => $mime_type,
+				'base64_clean'  => '',
+				'data_uri'      => '',
+				'filename'      => $filename,
+				'error'         => sprintf(
+					/* translators: 1: file size, 2: limit */
+					__( 'This image is %1$s, over the %2$s limit for AI vision requests. Upload a smaller copy (the 768px version is enough).', 'beplus-ai-image-alt-text-generator' ),
+					size_format( $source_size, 1 ),
+					size_format( $max_source_bytes, 0 )
+				),
+				'error_kind'    => 'unsupported',
+			);
+		}
+
 		// A vision API rejects SVG and AVIF with `invalid_media`. Convert what can
 		// be converted, and report the rest instead of sending a doomed request.
 		if ( ! self::is_vision_supported( $mime_type ) ) {

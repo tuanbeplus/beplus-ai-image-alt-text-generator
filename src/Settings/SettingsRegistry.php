@@ -69,7 +69,10 @@ class SettingsRegistry extends AbstractModule {
 			'throttle_ms'              => 300,
 			'max_output_tokens'        => 5000,
 			'send_as_base64'           => true,
-			'auto_generate_on_upload'  => true,
+			// Off by default: uploading an image must not spend a vision call
+			// without the site owner asking for it. A saved value still wins,
+			// because settings are merged over these defaults.
+			'auto_generate_on_upload'  => false,
 			'delete_data_on_uninstall' => false,
 
 			// Providers Tab.

@@ -802,8 +802,9 @@ beplus_check( 'each summary row links to a settings tab', count( $beplus_setting
 beplus_check( 'the provider row links to the providers tab', false !== strpos( implode( ' ', $beplus_settings_tabs ), 'tab=providers' ) );
 beplus_check( 'the rules rows link to the rules tab', false !== strpos( implode( ' ', $beplus_settings_tabs ), 'tab=rules' ) );
 
-// The default flipped so a fresh install fills alt text without visiting Settings.
-beplus_check( 'auto-generate on upload defaults to on', true === $beplus_defaults['auto_generate_on_upload'] );
+// The default is off so uploading an image does not spend a vision call until the
+// site owner turns it on; a saved value is still respected.
+beplus_check( 'auto-generate on upload defaults to off', false === $beplus_defaults['auto_generate_on_upload'] );
 
 // A bulk upload must not run dozens of vision calls (and leave dozens of snapshots)
 // inside one request.

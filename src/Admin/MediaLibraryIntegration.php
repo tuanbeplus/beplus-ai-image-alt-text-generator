@@ -41,6 +41,16 @@ class MediaLibraryIntegration extends AbstractModule {
 	private static array $handled_in_request = array();
 
 	/**
+	 * Whether the request-wide snapshot already failed.
+	 *
+	 * Once that happens no file in the same request may be auto-generated, because
+	 * none of the writes would be reversible (D-004).
+	 *
+	 * @var bool
+	 */
+	private static bool $snapshot_failed = false;
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function register(): void {
@@ -132,10 +142,33 @@ class MediaLibraryIntegration extends AbstractModule {
 
 		// One snapshot for the whole upload request, not one per file.
 		if ( $first_in_request ) {
-			\BeplusAiImageAltTextGenerator\Storage\BackupManager::create_snapshot(
+			$snapshot = \BeplusAiImageAltTextGenerator\Storage\BackupManager::create_snapshot(
 				array( $attachment_id ),
 				'Auto-generated on upload'
 			);
+
+			// D-004: no snapshot, no generation. Past the first file in the request
+			// the snapshot already exists; if it failed, every later file in this
+			// request must be skipped too instead of writing unbacked alt text.
+			if ( empty( $snapshot['success'] ) ) {
+				self::$snapshot_failed = true;
+				Logger::log(
+					'upload',
+					'Auto-generation skipped: the pre-generation snapshot could not be written.',
+					array(
+						'attachment_id' => $attachment_id,
+						'error'         => (string) ( $snapshot['error'] ?? '' ),
+					)
+				);
+
+				return;
+			}
+		}
+
+		// A snapshot that failed earlier in this request keeps failing; stop here
+		// rather than retrying it once per uploaded file.
+		if ( self::$snapshot_failed ) {
+			return;
 		}
 
 		self::$handled_in_request[] = $attachment_id;

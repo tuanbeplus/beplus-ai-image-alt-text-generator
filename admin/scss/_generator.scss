@@ -698,6 +698,28 @@
 			line-height: 18px;
 			text-align: center;
 		}
+
+		// "Generate All" is the only primary button in this bar. Its dashicon
+		// inherits `color: inherit` from the icon base, which resolves to the
+		// admin body colour instead of the button's white label — the glyph all
+		// but disappears on the dark blue. Pin it to #fff in every state.
+		// Scoped to the id: #btn-generate-selected is a plain `.button` and must
+		// keep its default icon colour.
+		#btn-generate-all {
+			.dashicons.beplus-icon,
+			.dashicons.beplus-icon::before {
+				color: #fff;
+			}
+
+			&:hover,
+			&:focus,
+			&:disabled {
+				.dashicons.beplus-icon,
+				.dashicons.beplus-icon::before {
+					color: #fff;
+				}
+			}
+		}
 	}
 
 	// Button icons: keep the glyph and label on the same baseline. `:not(input)`

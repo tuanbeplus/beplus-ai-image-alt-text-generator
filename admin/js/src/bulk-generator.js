@@ -1026,6 +1026,8 @@
 	 * Every worker is one independent `batch/generate` call. A worker is only
 	 * started while a slot is free, so the run keeps `concurrency` requests in
 	 * flight without ever making a single request longer than its time budget.
+	 * No worker starts before the snapshot exists, because the server does not
+	 * write alt text until it has one.
 	 */
 	function pump() {
 		if ( state.cancelled ) {
@@ -1053,7 +1055,15 @@
 				break;
 			}
 
-			launchChunk();
+			// A snapshot request is already in flight: wait for it to confirm,
+			// then this loop re-runs from that worker's callback.
+			if ( ! state.snapshotDone && state.snapshotClaimed ) {
+				break;
+			}
+
+			if ( ! launchChunk() ) {
+				break;
+			}
 		}
 
 		maybeFinish();
@@ -1144,7 +1154,7 @@
 		var chunk = state.queue.splice( 0, state.batchSize );
 
 		if ( ! chunk.length ) {
-			return;
+			return false;
 		}
 
 		// The snapshot is claimed by the first request of the run; parallel
@@ -1180,6 +1190,17 @@
 			dataType: 'json'
 		} )
 			.done( function ( response ) {
+				// The server creates the snapshot inside the `is_first_batch` request,
+				// before it writes anything. Only a success response proves it exists;
+				// clearing the claim here is what lets another worker retry it.
+				if ( sendSnapshot ) {
+					if ( response && response.success ) {
+						state.snapshotDone = true;
+					} else {
+						state.snapshotClaimed = false;
+					}
+				}
+
 				if ( ! response || ! response.success || ! Array.isArray( response.results ) ) {
 					var reason = ( response && response.error ) || beplusAltText.i18n.requestFailed;
 
@@ -1239,6 +1260,12 @@
 				updateProgress();
 			} )
 			.fail( function () {
+				// No success means no snapshot: release the claim so the next chunk
+				// asks the server for one instead of writing without a backup.
+				if ( sendSnapshot ) {
+					state.snapshotClaimed = false;
+				}
+
 				markRowsFailed( chunk, beplusAltText.i18n.requestFailed );
 				state.done += chunk.length;
 				updateProgress();
@@ -1247,6 +1274,8 @@
 				state.inFlight--;
 				pump();
 			} );
+
+		return true;
 	}
 
 	/**
